@@ -131,11 +131,13 @@ body.tv h2 { font-size: 1.6rem; color: #9be0c2; margin-bottom: .3rem; }
 .serving-list .room { font-size: 3rem; color: #9be0c2; }
 .next-list { display: flex; gap: 2rem; flex-wrap: wrap; font-size: 3.5rem; font-weight: 700; }
 .waiting { font-size: 2rem; }
+.join-qr { display: block; width: 24rem; height: 24rem; max-width: 100%; background: #fff; border-radius: 6px; }
 
 /* poster print view */
 body.poster main { max-width: 42rem; text-align: center; }
 body.poster h1 { font-size: 3rem; margin-bottom: 0; }
 body.poster .lead { font-size: 1.5rem; }
+.poster-qr svg { display: block; width: 11cm; max-width: 100%; height: auto; margin: 1rem auto; }
 .join-url { font-size: 1.6rem; font-weight: 700; word-break: break-all; border: 3px dashed var(--accent); padding: 1.5rem; }
 @media print { .no-print, .topbar { display: none !important; } body { background: #fff; } }
 

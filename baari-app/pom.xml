@@ -30,6 +30,10 @@
       <artifactId>bucket4j_jdk17-lettuce</artifactId>
       <version>${bucket4j.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+    </dependency>
     <!-- ML wait-time model (PLAN 8.6, CLAUDE.md stack): linear SGD and CART regression -->
     <dependency>
       <groupId>org.tribuo</groupId>

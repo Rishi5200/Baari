@@ -41,12 +41,19 @@
     return;
   }
   const url = document.getElementById('join-url');
+  const qr = document.getElementById('join-qr');
+  let shownWindow = String(join.dataset.window);
   async function refresh() {
     try {
       const response = await fetch(join.dataset.src, { cache: 'no-store' });
       if (response.ok) {
         const link = await response.json();
         url.textContent = join.dataset.base + link.path;
+        // A new window means a new code: ask for the image again (the window in the URL defeats caches).
+        if (String(link.window) !== shownWindow) {
+          shownWindow = String(link.window);
+          qr.src = join.dataset.qr + '&w=' + encodeURIComponent(shownWindow);
+        }
       }
     } catch (e) {
       // offline for a moment: keep the current link and try again on the next tick

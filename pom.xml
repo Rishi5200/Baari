@@ -32,6 +32,7 @@
     <jacoco.version>0.8.16</jacoco.version>
     <tribuo.version>4.3.2</tribuo.version>
     <bucket4j.version>8.22.0</bucket4j.version>
+    <zxing.version>3.5.4</zxing.version>
   </properties>
 
   <dependencyManagement>
@@ -43,6 +44,12 @@
         <version>${spring-modulith.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <!-- QR codes for the door poster and the TV (approved 2026-11-22, ADR 0017). Core only: we render SVG ourselves. -->
+      <dependency>
+        <groupId>com.google.zxing</groupId>
+        <artifactId>core</artifactId>
+        <version>${zxing.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
