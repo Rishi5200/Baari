@@ -46,7 +46,8 @@ class LoginAttempts {
                 && Instant.ofEpochMilli(Long.parseLong(lockedUntil)).isAfter(clock.instant());
     }
 
-    void recordFailure(String username) {
+    /** Counts a failed attempt; true if this one locked the account. */
+    boolean recordFailure(String username) {
         String failKey = failKey(username);
         Long failures = redis.opsForValue().increment(failKey);
         if (failures != null && failures == 1) {
@@ -58,7 +59,9 @@ class LoginAttempts {
             // Start from zero after the lock ends, instead of locking again on the next mistake.
             redis.delete(failKey);
             log.info("Staff login locked for {} after {} failed attempts", username, failures);
+            return true;
         }
+        return false;
     }
 
     void recordSuccess(String username) {

@@ -38,6 +38,8 @@ spring:
     data:
       redis:
         namespace: baari:session
+        # indexed: sessions can be found by user name, so a password change can end the others (ADR 0016)
+        repository-type: indexed
 
 baari:
   queue: # PLAN §14; the same values are the defaults in QueueProperties

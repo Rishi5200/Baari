@@ -25,6 +25,7 @@
   </nav>
   <div class="who" th:if="${caller != null}">
     <span th:text="${caller.username()} + ' · ' + ${caller.role()}">user · ROLE</span>
+    <a th:href="@{/account/password}" th:text="#{account.password.nav}">Change password</a>
     <form method="post" th:action="@{/logout}" class="inline">
       <button type="submit" class="link">Log out</button>
     </form>
