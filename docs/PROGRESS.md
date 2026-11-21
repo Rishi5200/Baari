@@ -150,7 +150,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Grafana dashboard (`ops/grafana/dashboards/baari.json`, from `ops/grafana/make_dashboard.py`), provisioned, anonymous read in dev; Prometheus v3.16.0 and Grafana 13.3.0 pinned; screenshot `docs/images/grafana-dashboard.png`.
 - [x] k6 `load/join-and-poll.js` (300 patients over 2 min holding SSE, staff call every 20 s): first run exposed unbounded SSE fan-out (join p95 21 s, 15 errors); fixed (one flush per queue, 4 snapshot permits); rerun join p95 73 ms, 0 errors, 300/300; `load/verify-numbering.sql` ok (1..598).
 - [x] Fixed an estimator-cache race found by the full build (generation per clinic).
-- Not done: QR image on the TV and poster (needs a QR library such as ZXing; PLAN says ask first). OWASP dependency check / Dependabot in CI (PLAN 9.5) moves to Phase 9 with the deploy pipeline.
+- Not done: QR image on the TV and poster (needs a QR library such as ZXing; PLAN says ask first; built 2026-11-22, ADR 0017). OWASP dependency check / Dependabot in CI (PLAN 9.5) moves to Phase 9 with the deploy pipeline.
 
 ## Phase 9 (2026-11-21, ADR 0015)
 - [x] Multi-stage `Dockerfile` (Temurin 21 JRE, non-root `baari` user, layered jar; second target `driver`); `.dockerignore`. App image 695 MB.
@@ -165,12 +165,15 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [ ] README demo GIF and live link: after the deploy.
 - [x] "A stranger can run it locally with 3 commands": works here, and CI's `prod-stack` job ran the same compose command on a clean GitHub runner, green on the first run (commit 445e1b5): stack healthy, fan-out check, smoke checks, backup.
 
+## Small features (2026-11-22)
+- [x] Scannable QR codes (ADR 0017; ZXing approved by the user 2026-11-22): `com.google.zxing:core` 3.5.4 only. Pure `common.QrCode` (error correction M, 4-module quiet zone, 1 to 512 characters, SVG with no inline styles); the poster inlines the SVG; the TV shows `<img>` from `/api/display/queues/{id}/join-qr.svg?key=` (rotating queues only, `no-store`) and `display.js` swaps it when the window number changes. `QrCodeTest` (12, decodes with ZXing's reader), `QrImagesIT` (4, poster and TV, including a window change). Browser check on the dev app (port 8081): screenshots of the poster and of the TV before and after a rotation decode to exactly the printed link; no console errors under the CSP.
+- [x] Change your own password, any role including the platform admin (ADR 0016 updated): `/account/password` linked in the top bar, `OwnPasswordService` in `clinic` (current password, 8 to 72 characters, always the caller's own account). A wrong current password publishes `OwnPasswordCheckFailed`; `identity` counts it as a failed login, and the fifth locks the login and ends all of the user's sessions. After a change, `StaffPasswordChanged` (after commit) ends the user's other sessions; Spring Session now uses the indexed Redis repository to find them. English and Hindi texts. `OwnPasswordServiceIT` (7), `AccountPagesIT` (8, real logins, CSRF, two sessions). Browser check on the dev app: wrong current password shows the form error; a change logged out a second (curl) session while the browser stayed in; password changed back. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests.
+
 ## Next
 1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.
-2. Phase 10 — pilot. Decide on ZXing for QR images (poster, rotating TV code).
+2. Phase 10 — pilot.
 3. After all phases (user's instruction): Telegram channel, phone check, tag `phase-5`.
 4. Session timetable (product decision): would remove the short bias at JOIN (ADR 0012).
-5. A screen for a platform admin to change their own password (today it needs a database step, ADR 0016).
 
 ## Open questions for the user
 None. The four earlier questions were decided by Claude on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; the user can overrule them. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.
@@ -254,6 +257,7 @@ None. The four earlier questions were decided by Claude on 2026-11-20 and record
 - 2026-11-20 (Phase 4) — ETA v1 in one go: queue read models, pure estimators, projector, smoother and display rounding (61 unit tests), `EtaService`, prediction log with actuals and metrics, V4 migration, token page, stream and console wiring in English and Hindi, ADR 0010, `EtaIT` (17). Next: browser check, push, CI, tag `phase-4`, then Phase 5.
 - 2026-11-20 (Phase 3 close) — CI green on `cc353ad`, reconnect check done by hand, open questions decided (ADR 0009), tagged `phase-3` on `cc353ad`. Next: Phase 4.
 <!-- newest first: YYYY-MM-DD — what was done, what's next -->
+- 2026-11-22 — QR codes on the poster and the rotating TV (ZXing core, ADR 0017); change-your-own-password page for every role with other sessions ended (ADR 0016 updated). Next: public deploy when the user has a VM and a domain.
 - 2026-11-14 (Phase 3) — All Phase 3 tasks in one go: SSE hub with Redis fan-out and coalescing, patient join/token pages, staff console, TV display, poster print view, English and Hindi, ADR 0008, 33 new tests. Pushed. Next: reconnect manual check, CI, tag `phase-3`, then Phase 4.
 - 2026-11-14 (Phase 2) — Task 7: public and staff REST APIs, `QueueQueryService` (join page, token page, board), API security rules, journeys J1–J7 and an API security/error matrix (20 integration tests), ADRs 0003–0005. Unit tests not run (user's request). Next: full verify with unit tests, push, CI, tag `phase-2`.
 - 2026-11-14 (Phase 2) — Task 6: `TokenActionService` (call-next with day lock, override call, start, complete, no-show, recall, staff and patient cancel, priority), token events, 409 mapping for version conflicts, 34 integration tests incl. concurrency tests 4 and 5 ×5. Unit tests not run (user's request). Next: REST APIs + journeys + ADRs.

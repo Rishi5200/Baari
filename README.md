@@ -23,12 +23,15 @@ Built as a portfolio project for Java backend roles: Java 21, Spring Boot 4, Pos
 ## What it does
 
 - **Patients** join by QR (no app, no login), get a token like `A-017`, and see their position and a
-  wait range that updates live. They can cancel. A rotating QR on the TV stops people joining from home.
+  wait range that updates live. They can cancel. The clinic prints a QR poster for the door; for
+  queues in rotating mode, the TV shows a QR code that changes every minute, so nobody can join from home.
 - **Reception** opens the day, adds walk-ins, marks priority (elderly, pregnant, disabled) and
   emergencies, and calls, starts, completes, marks no-shows and recalls them.
 - **Doctors** call their next patient. A queue can be served by one doctor or a pool of doctors.
-- **The TV** shows "now serving" and the next tokens, updated instantly.
+- **The TV** shows "now serving" and the next tokens, updated instantly, plus the rotating join QR code.
 - **Clinic admins** manage doctors, queues and staff, and see how accurate the estimates were.
+- **Every staff user**, the platform admin included, can change their own password; their other
+  sessions are logged out.
 
 ## Architecture
 
@@ -89,6 +92,7 @@ Each decision has an ADR in [`docs/adr/`](docs/adr):
 | Every model is backtested against a simple average on later days | An estimate is only worth showing if it beats "6 minutes per patient" | [0012](docs/adr/0012-simulator-backtest-and-range-calibration.md), [0013](docs/adr/0013-ml-consultation-length-model.md) |
 | Rate limits in Redis, CSP with nonces, actuator on a private port | Hardening before going public | [0014](docs/adr/0014-hardening-limits-headers-actuator.md) |
 | Two app instances behind Caddy, demo traffic from an external driver, first admin from the environment | Proves the fan-out on real instances; the app has no demo mode and no public setup page | [0015](docs/adr/0015-production-stack-and-demo-driver.md), [0016](docs/adr/0016-platform-admin-bootstrap.md) |
+| QR codes drawn as SVG from ZXing core, inline on the poster, a same-origin image on the TV | Sharp when printed, no change to the strict CSP, follows the rotating link | [0017](docs/adr/0017-qr-codes-as-svg-with-zxing-core.md) |
 
 ## How accurate is the estimate?
 
@@ -187,7 +191,8 @@ To deploy on one VM with a domain:
    database password, the encryption keys and your platform admin login.
 2. Run `docker compose -f ops/docker-compose.prod.yml --env-file ops/.env up -d --build`.
 3. Log in at `/login` as the platform admin (created on the first start), add the clinic and its
-   first admin under **Clinics**; the clinic admin then adds doctors, queues and staff.
+   first admin under **Clinics**; the clinic admin then adds doctors, queues and staff. The platform
+   admin can change their password later under **Change password**.
 
 Caddy gets the HTTPS certificate. Only Caddy publishes ports; the actuator stays on the internal
 network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied off the machine.
@@ -199,7 +204,7 @@ network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied
 | Language, framework | Java 21 (records, sealed types, pattern matching, virtual threads), Spring Boot 4.1, Spring Modulith |
 | Data | PostgreSQL 17, Flyway, Spring Data JPA and `JdbcClient` for the hot paths |
 | Messaging, cache | Kafka (KRaft) with a transactional outbox; Redis for sessions, rate limits (Bucket4j) and pub/sub |
-| UI | Server-rendered Thymeleaf, small vanilla JS, Server-Sent Events, English and Hindi |
+| UI | Server-rendered Thymeleaf, small vanilla JS, Server-Sent Events, English and Hindi; QR codes drawn as SVG from ZXing core ([ADR 0017](docs/adr/0017-qr-codes-as-svg-with-zxing-core.md)) |
 | ML | Tribuo (linear SGD and CART regression), nightly training with promotion by backtest |
 | Tests | JUnit 5, AssertJ, Testcontainers 2 (PostgreSQL, Redis, Kafka), Spring Modulith `verify()`, k6 |
 | Ops | Docker (layered jar, non-root), Compose, Caddy, Prometheus, Grafana, GitHub Actions, Dependabot |
@@ -214,6 +219,5 @@ Privacy:
 - **Telegram and SMS alerts.** The notification pipeline is built and tested; the real channels are next.
 - **A real-clinic pilot,** to retrain on real data and publish the real accuracy numbers.
 - **Session timetables,** so the estimate knows when the doctor starts. This is the largest remaining error.
-- **QR images** on the TV and the printable poster (currently a link).
 - **WhatsApp notifications, appointments mixed with walk-ins, and ABDM Scan & Share** for patient
   registration with India's health ID.
