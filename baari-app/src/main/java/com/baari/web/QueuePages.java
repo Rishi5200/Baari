@@ -10,6 +10,7 @@ import com.baari.clinic.StaffPrincipal;
 import com.baari.common.DuplicateException;
 import com.baari.common.InvalidRequestException;
 import com.baari.common.NotFoundException;
+import com.baari.common.QrCode;
 import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.UUID;
@@ -41,8 +42,9 @@ class QueuePages {
     }
 
     /**
-     * Print view for the poster at the clinic door (PLAN section 12, Phase 3). Shows the join link
-     * as text: a QR image needs a QR library, which has not been added.
+     * Print view for the poster at the clinic door (PLAN section 12, Phase 3): a QR code for the
+     * static join link, drawn as inline SVG so it prints sharp at any size (ADR 0017), and the same
+     * link as text for anyone without a camera app.
      */
     @GetMapping("/{id}/poster")
     String poster(StaffPrincipal caller, @PathVariable UUID id, Model model) {
@@ -54,6 +56,7 @@ class QueuePages {
                 .toUriString();
         model.addAttribute("queue", queue);
         model.addAttribute("joinUrl", joinUrl);
+        model.addAttribute("qrSvg", QrCode.encode(joinUrl).toSvg());
         return "admin/poster";
     }
 

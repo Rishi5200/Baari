@@ -1,9 +1,12 @@
 package com.baari.web;
 
+import com.baari.common.QrCode;
 import com.baari.queue.DisplayJoinLink;
 import com.baari.queue.QueueQueryService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,6 +22,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  */
 @Controller
 class DisplayPages {
+
+    private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final QueueQueryService queries;
 
@@ -46,5 +51,24 @@ class DisplayPages {
             @PathVariable UUID queueId, @RequestParam String key, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
         return ResponseEntity.of(queries.displayJoinLink(queueId, key));
+    }
+
+    /**
+     * The rotating join link as a QR image (ADR 0017), always for the current window, so it encodes
+     * the same link the page shows as text. Served from our own origin because the CSP allows no
+     * outside images; the TV adds the window to the URL so each new code is a fresh request.
+     */
+    @GetMapping("/api/display/queues/{queueId}/join-qr.svg")
+    @ResponseBody
+    ResponseEntity<String> joinQr(@PathVariable UUID queueId, @RequestParam String key, HttpServletResponse response) {
+        // set, not added: the security headers filter has already put a Referrer-Policy on the response
+        response.setHeader("Referrer-Policy", "no-referrer");
+        String base = ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
+        return queries.displayJoinLink(queueId, key)
+                .map(link -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.noStore())
+                        .contentType(SVG)
+                        .body(QrCode.encode(base + link.path()).toSvg()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
