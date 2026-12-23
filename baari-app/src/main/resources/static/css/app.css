@@ -92,7 +92,7 @@ label.check input { width: auto; margin-top: .3rem; }
   position: fixed; inset: 0; z-index: 10; background: var(--accent); color: #fff;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem;
 }
-.called .code { color: #fff; font-size: 7rem; }
+.called .code { color: #fff; font-size: min(7rem, 24vw); white-space: nowrap; }
 .called .room { font-size: 2rem; }
 
 /* console */
@@ -127,7 +127,7 @@ body.tv h2 { font-size: 1.6rem; color: #9be0c2; margin-bottom: .3rem; }
 .notice { font-size: 1.8rem; color: #fedf89; min-height: 2.2rem; }
 .serving-list, .next-list { list-style: none; padding: 0; margin: 0; }
 .serving-list li { display: flex; gap: 2rem; align-items: baseline; }
-.big-code { font-size: 9rem; font-weight: 800; line-height: 1.1; }
+.big-code { font-size: 9rem; font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .serving-list .room { font-size: 3rem; color: #9be0c2; }
 .next-list { display: flex; gap: 2rem; flex-wrap: wrap; font-size: 3.5rem; font-weight: 700; }
 .waiting { font-size: 2rem; }
