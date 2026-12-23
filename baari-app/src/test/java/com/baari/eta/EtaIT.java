@@ -143,6 +143,20 @@ class EtaIT extends AbstractIntegrationTest {
         return jdbc;
     }
 
+    /**
+     * The planner estimates inside its own transaction. One that read the clinic before a settings
+     * change would keep the old value for another minute, so tests let it finish first.
+     */
+    private void awaitNotificationPlanner() {
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.sql("""
+                                        SELECT count(*) FROM outbox_event o
+                                        WHERE o.partition_key = (SELECT id::text FROM queue_day WHERE queue_id = ?)
+                                          AND NOT EXISTS (SELECT 1 FROM processed_event p
+                                                          WHERE p.event_id = o.id AND p.consumer = 'eta-it-notification-planner')
+                                        """).param(queue).query(Integer.class).single() == 0);
+    }
+
     private IssuedToken walkIn() {
         IssuedToken token = tokens.issueWalkIn(
                 receptionist,
@@ -320,6 +334,7 @@ class EtaIT extends AbstractIntegrationTest {
         assertThat(eta.projectQueue(queue)).isPresent();
         int before = eta.estimates(queue).get(second.tokenId()).waitSeconds();
 
+        awaitNotificationPlanner();
         settings.update(admin, new ClinicSettings(20, null, null, null, null, null, null));
         CLOCK.advance(Duration.ofSeconds(61)); // the estimator is kept for a minute
         assertThat(eta.estimates(queue).get(second.tokenId()).waitSeconds()).isGreaterThan(before + 10 * 60);
