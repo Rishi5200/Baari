@@ -319,7 +319,10 @@ class DailyAnalyticsIT extends AbstractIntegrationTest {
 
         UUID day = closedDay(clinic, TODAY.minusDays(1));
         token(clinic, day, 1, "COMPLETED", at(TODAY.minusDays(1), 9, 0), 10);
-        mvc.perform(get("/staff/analytics").with(as(clinic.admin())))
+        // the admin pages are in English, also for someone who once opened a patient page in Hindi
+        mvc.perform(get("/staff/analytics")
+                        .cookie(new jakarta.servlet.http.Cookie("baari-lang", "hi"))
+                        .with(as(clinic.admin())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Busiest hours")))
                 .andExpect(content().string(containsString("class=\"heat-5\"")))

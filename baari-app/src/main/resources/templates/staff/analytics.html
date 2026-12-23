@@ -53,7 +53,7 @@
         </thead>
         <tbody>
         <tr th:each="d : ${report.days()}" th:with="f=${d.figures()}">
-          <td th:text="${#temporals.format(d.date(), 'EEE d MMM yyyy')}">Mon 16 Nov 2026</td>
+          <td th:text="${#temporals.format(d.date(), 'EEE d MMM yyyy', T(java.util.Locale).ENGLISH)}">Mon 16 Nov 2026</td>
           <td th:text="${f.joined()}">64</td>
           <td th:text="${f.served()}">58</td>
           <td th:text="${f.medianWaitMinutes() == null ? '–' : #numbers.formatDecimal(f.medianWaitMinutes(), 1, 0) + ' min'}">24 min</td>
