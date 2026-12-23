@@ -1,6 +1,8 @@
 package com.baari.web;
 
 import com.baari.common.QrCode;
+import com.baari.eta.DisplayBoardView;
+import com.baari.eta.EtaService;
 import com.baari.queue.DisplayJoinLink;
 import com.baari.queue.QueueQueryService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,14 +28,18 @@ class DisplayPages {
     private static final MediaType SVG = MediaType.valueOf("image/svg+xml");
 
     private final QueueQueryService queries;
+    private final EtaService eta;
 
-    DisplayPages(QueueQueryService queries) {
+    DisplayPages(QueueQueryService queries, EtaService eta) {
+        this.eta = eta;
         this.queries = queries;
     }
 
     @GetMapping("/display/{queueId}")
     String display(@PathVariable UUID queueId, @RequestParam String key, HttpServletResponse response, Model model) {
-        model.addAttribute("board", queries.displayBoard(queueId, key));
+        DisplayBoardView view = eta.displayBoard(queueId, key);
+        model.addAttribute("board", view.board());
+        model.addAttribute("typicalWait", view.typicalWait());
         model.addAttribute("queueId", queueId);
         model.addAttribute("key", key);
         model.addAttribute("joinLink", queries.displayJoinLink(queueId, key).orElse(null));

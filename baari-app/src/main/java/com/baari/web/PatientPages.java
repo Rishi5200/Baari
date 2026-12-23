@@ -3,6 +3,7 @@ package com.baari.web;
 import com.baari.common.DomainException;
 import com.baari.common.Ids;
 import com.baari.eta.EtaService;
+import com.baari.eta.JoinQueueView;
 import com.baari.eta.PatientTokenView;
 import com.baari.queue.IssuedToken;
 import com.baari.queue.JoinRequest;
@@ -124,8 +125,10 @@ class PatientPages {
             VisitType visitType,
             UUID idempotencyKey,
             Model model) {
-        PublicQueueView queue = queries.publicQueue(clinicSlug, queueSlug);
+        JoinQueueView view = eta.joinQueueView(clinicSlug, queueSlug);
+        PublicQueueView queue = view.queue();
         model.addAttribute("queue", queue);
+        model.addAttribute("typicalWait", view.typicalWait());
         model.addAttribute("clinicSlug", clinicSlug);
         model.addAttribute("queueSlug", queueSlug);
         model.addAttribute("name", name);

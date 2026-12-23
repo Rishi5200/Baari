@@ -49,7 +49,7 @@ class StreamApi {
     SseEmitter display(@PathVariable UUID queueId, @RequestParam String key, HttpServletResponse response) {
         noBuffering(response);
         response.setHeader("Referrer-Policy", "no-referrer");
-        return hub.subscribe(queueId, "display", () -> queries.displayBoard(queueId, key));
+        return hub.subscribe(queueId, "display", () -> eta.displayBoard(queueId, key));
     }
 
     /** Tells reverse proxies (nginx; Caddy ignores it) not to hold the stream back in a buffer. */

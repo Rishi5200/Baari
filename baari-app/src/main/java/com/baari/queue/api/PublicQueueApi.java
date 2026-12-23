@@ -3,7 +3,6 @@ package com.baari.queue.api;
 import com.baari.queue.IssuedToken;
 import com.baari.queue.JoinRequest;
 import com.baari.queue.Priority;
-import com.baari.queue.PublicQueueView;
 import com.baari.queue.PublicTokenView;
 import com.baari.queue.QueueQueryService;
 import com.baari.queue.TokenActionService;
@@ -38,11 +37,6 @@ class PublicQueueApi {
         this.queries = queries;
         this.tokens = tokens;
         this.actions = actions;
-    }
-
-    @GetMapping("/queues/{clinicSlug}/{queueSlug}")
-    PublicQueueView queue(@PathVariable String clinicSlug, @PathVariable String queueSlug) {
-        return queries.publicQueue(clinicSlug, queueSlug);
     }
 
     /**

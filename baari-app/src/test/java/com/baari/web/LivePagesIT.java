@@ -151,6 +151,25 @@ class LivePagesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void joinPageAndTvShowTheWaitToExpectWhileTheQueueIsOpen() throws Exception {
+        String tv = "/display/" + queueId + "?key=" + displayKey;
+        mvc.perform(get(tv)).andExpect(content().string(containsString("id=\"wait-line\" hidden=\"hidden\"")));
+
+        days.open(receptionist, queueId);
+        mvc.perform(get(joinUrl()))
+                .andExpect(content().string(containsString("If you join now, expect to wait")))
+                .andExpect(content().string(containsString(">a few minutes</span>")));
+        mvc.perform(get(joinUrl() + "?lang=hi"))
+                .andExpect(content().string(containsString("अभी शामिल होने पर अनुमानित प्रतीक्षा")));
+        mvc.perform(get(tv))
+                .andExpect(content().string(containsString(">a few minutes</strong>")))
+                .andExpect(content().string(not(containsString("id=\"wait-line\" hidden"))));
+
+        days.pause(receptionist, queueId);
+        mvc.perform(get(joinUrl())).andExpect(content().string(not(containsString("If you join now"))));
+    }
+
+    @Test
     void unknownQueueIs404() throws Exception {
         mvc.perform(get("/j/" + clinic.slug() + "/nope")).andExpect(status().isNotFound());
     }

@@ -59,7 +59,8 @@ class JourneysIT extends QueueApiTestSupport {
                 .andExpect(jsonPath("$.queueName").value("Dr. Sharma"))
                 .andExpect(jsonPath("$.doctors", contains("Dr. Rajesh Sharma")))
                 .andExpect(jsonPath("$.status").value("OPEN"))
-                .andExpect(jsonPath("$.waiting").value(3));
+                .andExpect(jsonPath("$.waiting").value(3))
+                .andExpect(jsonPath("$.typicalWait.kind").value("RANGE"));
 
         // Join: fourth in line.
         ResultActions joined = publicPost(

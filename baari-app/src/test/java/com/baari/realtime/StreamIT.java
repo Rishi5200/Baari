@@ -201,6 +201,7 @@ class StreamIT extends AbstractIntegrationTest {
         assertThat(board.get("nowServing").get(0).get("room").asString()).isEqualTo("Room 7");
         assertThat(board.get("next").get(0).asString()).isEqualTo("A-002");
         assertThat(board.get("waiting").asInt()).isEqualTo(1);
+        assertThat(board.get("typicalWait").get("kind").asString()).isEqualTo("RANGE");
         assertThat(raw).doesNotContain("Secret").doesNotContain("Patient").doesNotContain("patientName");
     }
 

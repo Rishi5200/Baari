@@ -297,6 +297,41 @@ class EtaIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void theTypicalWaitIsWhatTheNextPatientIsThenShown() {
+        EtaDisplay few = new EtaDisplay(EtaDisplay.Kind.FEW_MINUTES, null, null);
+        assertThat(eta.typicalWait(queue)).contains(few); // nobody there and the doctor is free
+        for (int i = 0; i < 6; i++) {
+            EtaDisplay promised = eta.typicalWait(queue).orElseThrow();
+            IssuedToken joined = walkIn();
+            assertThat(eta.patientView(joined.publicCode()).eta()).isEqualTo(promised);
+        }
+        assertThat(eta.typicalWait(queue).orElseThrow().kind()).isEqualTo(EtaDisplay.Kind.RANGE);
+    }
+
+    @Test
+    void askingForTheTypicalWaitAddsNobodyToTheQueue() {
+        walkIn();
+        eta.typicalWait(queue);
+
+        assertThat(eta.projectQueue(queue).orElseThrow().byToken()).hasSize(1);
+        assertThat(eta.staffBoard(receptionist, queue).board().waiting()).hasSize(1);
+    }
+
+    @Test
+    void thereIsNoTypicalWaitWhenNobodyCanJoin() {
+        walkIn();
+        days.pause(admin, queue);
+        assertThat(eta.typicalWait(queue)).isEmpty();
+        days.resume(admin, queue);
+        assertThat(eta.typicalWait(queue)).isPresent();
+        days.close(admin, queue);
+        assertThat(eta.typicalWait(queue)).isEmpty();
+
+        CLOCK.advance(Duration.ofDays(1)); // the next day has not been opened
+        assertThat(eta.typicalWait(queue)).isEmpty();
+    }
+
+    @Test
     void anUnknownCodeIsNotFound() {
         assertThatThrownBy(() -> eta.patientView("nope-nope-nope-nope-nope")).isInstanceOf(NotFoundException.class);
     }

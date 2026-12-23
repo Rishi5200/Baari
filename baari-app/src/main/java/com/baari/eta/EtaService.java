@@ -6,6 +6,9 @@ import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.queue.Board;
+import com.baari.queue.DisplayBoard;
+import com.baari.queue.Priority;
+import com.baari.queue.PublicQueueView;
 import com.baari.queue.PublicTokenView;
 import com.baari.queue.QueueDayStatus;
 import com.baari.queue.QueueLiveState;
@@ -17,6 +20,7 @@ import com.baari.queue.ServiceSample;
 import com.baari.queue.TokenEvents.ConsultCompleted;
 import com.baari.queue.TokenLocator;
 import com.baari.queue.TokenStatus;
+import com.baari.queue.TokenView;
 import com.baari.queue.VisitType;
 import java.time.Clock;
 import java.time.Duration;
@@ -59,6 +63,7 @@ public class EtaService {
     private final Clock clock;
 
     private final Map<UUID, Projected> projections = new ConcurrentHashMap<>();
+    private final Map<UUID, TypicalWait> typicalWaits = new ConcurrentHashMap<>();
     private final Map<UUID, LoadedEstimator> estimators = new ConcurrentHashMap<>();
     /** Bumped when a clinic's history changes; a cache entry from an older generation is stale. */
     private final Map<UUID, java.util.concurrent.atomic.AtomicLong> generations = new ConcurrentHashMap<>();
@@ -94,6 +99,9 @@ public class EtaService {
     /** The last champion read for a clinic; {@code champion} is empty if its artifact could not be loaded. */
     private record CachedChampion(UUID modelId, Optional<MlModelStore.Champion> champion) {}
 
+    /** The wait of a patient joining now, for one state of the queue. */
+    private record TypicalWait(UUID queueDayId, long seq, Instant at, Optional<EtaDisplay> display) {}
+
     /** The range a patient was last shown, and when. */
     private record Held(Instant shownAt, EtaSmoother.Shown shown) {}
 
@@ -106,6 +114,67 @@ public class EtaService {
             eta = displayFor(where.queueId(), where.tokenId()).orElse(null);
         }
         return new PatientTokenView(base, eta);
+    }
+
+    /** The queue behind a join link, with the wait to expect on joining. Unknown slugs are "not found". */
+    public JoinQueueView joinQueueView(String clinicSlug, String queueSlug) {
+        PublicQueueView queue = queues.publicQueue(clinicSlug, queueSlug);
+        return new JoinQueueView(queue, typicalWait(queue.queueId()).orElse(null));
+    }
+
+    /** The TV board with the wait to expect on joining. Checks the display key. */
+    public DisplayBoardView displayBoard(UUID queueId, String displayKey) {
+        DisplayBoard board = queues.displayBoard(queueId, displayKey);
+        return new DisplayBoardView(board, typicalWait(queueId).orElse(null));
+    }
+
+    /**
+     * The wait a new NORMAL patient would have if they joined now: the same projection as for real
+     * patients, with one more token at the end of the queue. Empty unless joining is possible and a
+     * doctor is serving.
+     */
+    Optional<EtaDisplay> typicalWait(UUID queueId) {
+        Optional<QueueLiveState> live = queues.liveState(queueId);
+        if (live.isEmpty() || live.get().status() != QueueDayStatus.OPEN) {
+            return Optional.empty();
+        }
+        QueueLiveState state = live.get();
+        Instant now = clock.instant();
+        TypicalWait cached = typicalWaits.get(queueId);
+        if (cached != null
+                && cached.seq() == state.seq()
+                && cached.queueDayId().equals(state.queueDayId())
+                && isFresh(cached.at(), now)) {
+            return cached.display();
+        }
+        int number =
+                state.tokens().stream().mapToInt(t -> t.view().number()).max().orElse(0) + 1;
+        UUID newcomer = new UUID(0, 0); // in memory only, never a real token's id
+        List<LiveToken> tokens = new ArrayList<>(state.tokens());
+        tokens.add(new LiveToken(
+                new TokenView(
+                        newcomer, number, Priority.NORMAL, TokenStatus.WAITING, TokenView.initialSortKey(number), now),
+                VisitType.NEW,
+                null,
+                null,
+                null));
+        QueueLiveState joined = new QueueLiveState(
+                state.clinicId(),
+                queueId,
+                state.queueDayId(),
+                state.status(),
+                state.seq(),
+                state.policyState(),
+                state.policySettings(),
+                tokens);
+        PublicQueue queue = directory.findPublic(queueId).orElseThrow();
+        ZoneId zone = queue.info().timezone();
+        Optional<EtaDisplay> wait = project(joined, queue, zone, loaded(state.clinicId(), zone, now), now).stream()
+                .filter(p -> p.tokenId().equals(newcomer))
+                .findFirst()
+                .map(p -> EtaDisplay.of(p.rangeMinSeconds(), p.rangeMaxSeconds()));
+        typicalWaits.put(queueId, new TypicalWait(state.queueDayId(), state.seq(), now, wait));
+        return wait;
     }
 
     /** The staff board with the predicted start of every waiting patient. Checks the caller's access. */
@@ -157,31 +226,36 @@ public class EtaService {
         if (cached != null
                 && cached.state().seq() == state.seq()
                 && cached.state().queueDayId().equals(state.queueDayId())
-                && Duration.between(cached.at(), now).compareTo(Duration.ofSeconds(props.projectionCacheSeconds()))
-                        < 0) {
+                && isFresh(cached.at(), now)) {
             return Optional.of(cached);
         }
         PublicQueue queue = directory.findPublic(queueId).orElseThrow();
         ZoneId zone = queue.info().timezone();
         LoadedEstimator loaded = loaded(state.clinicId(), zone, now);
-        ServiceTimeEstimator estimator = loaded.estimator();
 
         Map<UUID, QueueProjector.Projection> byToken = new LinkedHashMap<>();
         if (state.status() != QueueDayStatus.CLOSED) {
-            QueueProjector.project(
-                            input(state, queue, zone, now),
-                            estimator,
-                            new QueueProjector.Params(
-                                    props.transitionGapSeconds(), props.noShowRate(), loaded.calibration()))
-                    .forEach(p -> byToken.put(p.tokenId(), p));
+            project(state, queue, zone, loaded, now).forEach(p -> byToken.put(p.tokenId(), p));
         }
-        Projected fresh = new Projected(estimator.name(), state, now, byToken);
+        Projected fresh = new Projected(loaded.estimator().name(), state, now, byToken);
         projections.put(queueId, fresh);
         Map<UUID, Held> queueHeld = held.get(queueId);
         if (queueHeld != null) {
             queueHeld.keySet().retainAll(byToken.keySet());
         }
         return Optional.of(fresh);
+    }
+
+    private List<QueueProjector.Projection> project(
+            QueueLiveState state, PublicQueue queue, ZoneId zone, LoadedEstimator loaded, Instant now) {
+        return QueueProjector.project(
+                input(state, queue, zone, now),
+                loaded.estimator(),
+                new QueueProjector.Params(props.transitionGapSeconds(), props.noShowRate(), loaded.calibration()));
+    }
+
+    private boolean isFresh(Instant at, Instant now) {
+        return Duration.between(at, now).compareTo(Duration.ofSeconds(props.projectionCacheSeconds())) < 0;
     }
 
     /** The estimator in use for a clinic: its own statistics if there is enough history, else the default. */

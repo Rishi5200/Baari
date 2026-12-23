@@ -27,6 +27,14 @@
     });
     fill(byId('next'), board.next, function (code) { return Baari.el('li', null, code); });
     byId('waiting').textContent = board.waiting;
+
+    const wait = board.typicalWait;
+    byId('wait-line').hidden = !wait;
+    if (wait) {
+      byId('typical-wait').textContent = wait.kind === 'RANGE'
+        ? T.waitRange.replace('{0}', wait.fromMinutes).replace('{1}', wait.toMinutes)
+        : (wait.kind === 'FEW_MINUTES' ? T.waitFew : T.waitOver);
+    }
   }
 
   Baari.stream(root.dataset.stream, render, function (state) {

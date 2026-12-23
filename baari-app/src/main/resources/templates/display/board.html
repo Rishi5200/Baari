@@ -26,6 +26,8 @@
   </section>
 
   <p class="waiting"><span th:text="#{display.waiting}">Waiting</span>: <strong id="waiting" th:text="${board.waiting()}">4</strong></p>
+  <p class="waiting" id="wait-line" th:hidden="${typicalWait == null}"><span th:text="#{display.wait}">Wait if you join now</span>:
+    <strong id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</strong></p>
 
   <!--/* Rotating QR (PLAN §9.3, ADR 0017): the link changes every minute; display.js fetches the next
        one and swaps the QR image when the window changes. */-->
@@ -43,7 +45,10 @@
     notOpen: /*[[#{display.notOpen}]]*/ 'Not open yet',
     paused: /*[[#{display.paused}]]*/ 'Paused',
     closed: /*[[#{display.closed}]]*/ 'Closed',
-    nobody: /*[[#{display.nobody}]]*/ '-'
+    nobody: /*[[#{display.nobody}]]*/ '-',
+    waitFew: /*[[#{wait.few}]]*/ 'a few minutes',
+    waitRange: /*[[#{wait.range('{0}', '{1}')}]]*/ '{0}–{1} minutes',
+    waitOver: /*[[#{wait.over}]]*/ 'more than 2 hours'
   };
 </script>
 <script th:src="@{/js/baari.js}"></script>

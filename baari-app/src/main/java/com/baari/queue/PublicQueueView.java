@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What the join page shows before a patient joins (PLAN Appendix A). Typical wait arrives with
- * the ETA work in Phase 4.
+ * What the join page shows before a patient joins (PLAN Appendix A). The {@code eta} module adds the
+ * wait to expect.
  *
  * @param status today's status, or null if the queue hasn't been opened today
  * @param doctors names of the queue's active doctors
