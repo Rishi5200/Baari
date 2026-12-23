@@ -1,7 +1,7 @@
 # Baari — Detailed Plan & Specification
 
 This is the source of truth for product behaviour, data model, algorithms, and the build
-order. `CLAUDE.md` holds the working rules. When this document and the code disagree, raise
+order. When this document and the code disagree, raise
 it with the user. Don't silently pick one.
 
 Contents

@@ -8,7 +8,7 @@ consultation's length; the projector turns lengths into waits, so the queue logi
 patients stay the same for every estimator.
 
 ## Decisions
-1. **Tribuo 4.3.2** (`tribuo-regression-sgd`, `tribuo-regression-tree`), as listed in CLAUDE.md.
+1. **Tribuo 4.3.2** (`tribuo-regression-sgd`, `tribuo-regression-tree`), as planned.
    Spring Boot manages protobuf at 4.x while Tribuo was built against 3.x; training, protobuf
    serialization and loading were checked to work, so no fallback to hand-written ridge regression
    was needed.

@@ -186,7 +186,7 @@ docker compose -f ops/docker-compose.yml up -d                              # po
 ./mvnw verify                                                               # format check, unit and integration tests (needs Docker)
 ```
 
-More commands, including the simulator, backtest and load test, are in [`CLAUDE.md`](CLAUDE.md#4-commands).
+More commands, including the simulator, backtest and load test, are in [`docs/COMMANDS.md`](docs/COMMANDS.md).
 Grafana runs at http://localhost:3000 with the provisioned "Baari overview" dashboard.
 
 ### Deploying

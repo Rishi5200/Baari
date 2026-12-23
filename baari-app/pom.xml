@@ -19,7 +19,7 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
-    <!-- rate limits with buckets kept in Redis, shared by every instance (PLAN 9.3, CLAUDE.md stack) -->
+    <!-- rate limits with buckets kept in Redis, shared by every instance (PLAN 9.3) -->
     <dependency>
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-core</artifactId>
@@ -34,7 +34,7 @@
       <groupId>com.google.zxing</groupId>
       <artifactId>core</artifactId>
     </dependency>
-    <!-- ML wait-time model (PLAN 8.6, CLAUDE.md stack): linear SGD and CART regression -->
+    <!-- ML wait-time model (PLAN 8.6): linear SGD and CART regression -->
     <dependency>
       <groupId>org.tribuo</groupId>
       <artifactId>tribuo-regression-sgd</artifactId>

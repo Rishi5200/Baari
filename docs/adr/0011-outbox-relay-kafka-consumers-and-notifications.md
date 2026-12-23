@@ -59,6 +59,6 @@ Kafka delivers at least once.
 ## Consequences
 - A Kafka outage delays notifications and actual-wait records but loses nothing.
 - Events can arrive twice or out of step with the database; consumers are safe against both.
-- `eta` and `notification` now depend on `events` (CLAUDE.md allowed dependencies updated).
+- `eta` and `notification` now depend on `events` (allowed module dependencies updated).
 - Known limits: English only, no Telegram yet, notification sends under a row lock, and an actual
   wait could in theory arrive before its JOIN row exists (the relay delay makes this very unlikely).

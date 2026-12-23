@@ -1,5 +1,5 @@
 # Weekly dependency updates (PLAN §9.5). Minor and patch updates come grouped in one PR per
-# ecosystem; major updates come one by one, since they need reading (Boot 4.2: ask first, CLAUDE.md §2).
+# ecosystem; major updates come one by one, since they need reading (Boot 4.2: ask first).
 version: 2
 updates:
   - package-ecosystem: maven
