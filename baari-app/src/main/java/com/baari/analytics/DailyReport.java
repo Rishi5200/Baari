@@ -33,7 +33,7 @@ public record DailyReport(LocalDate from, LocalDate to, Figures total, List<Day>
      *     have; null if nobody was called
      * @param etaErrorMinutes mean gap between the wait estimated on joining and the real one; null if
      *     there is no estimate to compare
-     * @param etaInRange share of real waits inside the range estimated on joining; null likewise
+     * @param etaInRange share of real waits inside the range shown on joining; null likewise
      */
     public record Figures(
             int joined,

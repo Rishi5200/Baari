@@ -19,6 +19,25 @@ class EtaDisplayTest {
     }
 
     @Test
+    void aWaitIsJudgedByWhatThePatientRead() {
+        EtaDisplay few = of(0, 0);
+        assertThat(few.holds(0)).isTrue();
+        assertThat(few.holds(300)).isTrue();
+        assertThat(few.holds(301)).isFalse();
+
+        EtaDisplay range = of(8, 9); // read as 10–15 minutes
+        assertThat(range).isEqualTo(range(10, 15));
+        assertThat(range.holds(599)).isFalse();
+        assertThat(range.holds(600)).isTrue();
+        assertThat(range.holds(900)).isTrue();
+        assertThat(range.holds(901)).isFalse();
+
+        EtaDisplay long_ = of(130, 150);
+        assertThat(long_.holds(7199)).isFalse();
+        assertThat(long_.holds(7200)).isTrue();
+    }
+
+    @Test
     void underFiveMinutesIsAFewMinutes() {
         assertThat(of(0, 0)).isEqualTo(new EtaDisplay(Kind.FEW_MINUTES, null, null));
         assertThat(of(0, 9.9)).isEqualTo(new EtaDisplay(Kind.FEW_MINUTES, null, null));

@@ -45,7 +45,7 @@ public class DailyAnalytics {
                      (t.status = 'NO_SHOW' OR (t.status = 'EXPIRED' AND EXISTS (
                         SELECT 1 FROM token_event e WHERE e.token_id = t.id AND e.type = 'NO_SHOW'))) AS no_show,
                      abs(p.predicted_wait_s - p.actual_wait_s) / 60.0 AS eta_error_min,
-                     CASE WHEN p.actual_wait_s BETWEEN p.range_min_s AND p.range_max_s THEN 1.0
+                     CASE WHEN p.in_shown_range THEN 1.0
                           WHEN p.actual_wait_s IS NOT NULL THEN 0.0 END AS eta_hit
                 FROM queue_day d
                 LEFT JOIN token t ON t.queue_day_id = d.id

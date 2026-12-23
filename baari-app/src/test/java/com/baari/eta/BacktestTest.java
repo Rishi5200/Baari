@@ -141,13 +141,28 @@ class BacktestTest {
     @Test
     void statsComputeErrorsAndCoverage() {
         List<Observation> obs = List.of(
-                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 660), // -1 min, covered
-                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 900), // -5 min, not covered
-                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 480)); // +2 min, not covered
+                new Observation(
+                        "X",
+                        "JOIN",
+                        at(DAY1, "09:00:00"),
+                        600,
+                        500,
+                        700,
+                        660), // -1 min; read as 10–15 minutes, waited 11: covered
+                new Observation(
+                        "X",
+                        "JOIN",
+                        at(DAY1, "09:00:00"),
+                        600,
+                        500,
+                        700,
+                        900), // -5 min; waited 15: covered, both ends count
+                new Observation(
+                        "X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 480)); // +2 min; waited 8: not covered
         WaitReplay.Stats s = WaitReplay.stats(obs);
         assertThat(s.n()).isEqualTo(3);
         assertThat(s.maeMin()).isCloseTo((1 + 5 + 2) / 3.0, org.assertj.core.data.Offset.offset(1e-9));
         assertThat(s.biasMin()).isCloseTo((-1 - 5 + 2) / 3.0, org.assertj.core.data.Offset.offset(1e-9));
-        assertThat(s.coverage()).isCloseTo(1 / 3.0, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(s.coverage()).isCloseTo(2 / 3.0, org.assertj.core.data.Offset.offset(1e-9));
     }
 }

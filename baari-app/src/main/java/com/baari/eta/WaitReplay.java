@@ -54,8 +54,9 @@ public final class WaitReplay {
             return predictedS - actualS;
         }
 
+        /** Whether the wait fell inside the range as a patient would have read it (ADR 0021). */
         public boolean covered() {
-            return actualS >= minS && actualS <= maxS;
+            return EtaDisplay.of(minS, maxS).holds(actualS);
         }
     }
 

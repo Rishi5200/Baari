@@ -335,7 +335,7 @@ public final class Backtest {
                             + "How late a doctor really starts is not modelled.\n");
         }
         md.append(
-                "- Error = predicted minus actual, in minutes. Bias above 0 means the estimate was too long. Coverage = share of actual waits inside the shown range (the target is 60 to 70%).\n\n");
+                "- Error = predicted minus actual, in minutes. Bias above 0 means the estimate was too long. Coverage = share of actual waits inside the range as patients read it, rounded to 5 or 10 minutes (ADR 0021; the target is 60 to 70%).\n\n");
 
         md.append("## Consultation length on the test days\n\n");
         md.append("| Estimator | n | MAE (min) | median AE | p90 AE |\n|---|---:|---:|---:|---:|\n");

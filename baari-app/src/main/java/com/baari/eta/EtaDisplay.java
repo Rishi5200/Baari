@@ -45,6 +45,16 @@ public record EtaDisplay(Kind kind, Integer fromMinutes, Integer toMinutes) {
         return new EtaDisplay(Kind.RANGE, from, to);
     }
 
+    /** Whether a patient who read this and waited so long was told the truth; both ends count as inside. */
+    public boolean holds(int actualSeconds) {
+        double actual = actualSeconds / 60.0;
+        return switch (kind) {
+            case FEW_MINUTES -> actual <= FEW_BELOW_MINUTES;
+            case RANGE -> actual >= fromMinutes && actual <= toMinutes;
+            case OVER_TWO_HOURS -> actual >= OVER_ABOVE_MINUTES;
+        };
+    }
+
     private static int nearest(double minutes, int step) {
         return (int) Math.round(minutes / step) * step;
     }

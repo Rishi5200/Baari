@@ -105,13 +105,13 @@ replays 14 simulated clinic days through the real projection code. Each estimato
 from before the day it predicts. Predictions are scored at the points where the app makes them: when
 the patient joins, and at 10, 5, 3 and 1 places to go.
 
-| Estimator | Wait MAE | p90 error | Range holds the actual wait |
+| Estimator | Wait MAE | p90 error | Range shown to patients holds the actual wait |
 |---|---:|---:|---:|
 | Default (6 min per patient) | 8.4 min | 20.9 min | 44% |
-| Rolling per-doctor statistics | 7.3 min | 17.5 min | 45% |
-| Rolling + nightly range calibration (**served**) | 7.3 min | 17.5 min | **66%** (target 60 to 70%) |
-| ML, linear model of consultation length (Tribuo) | 7.2 min | 17.1 min | 46% |
-| ML, regression tree (Tribuo) | 7.3 min | 17.7 min | 44% |
+| Rolling per-doctor statistics | 7.3 min | 17.5 min | 49% |
+| Rolling + nightly range calibration (**served**) | 7.3 min | 17.5 min | **67%** (target 60 to 70%) |
+| ML, linear model of consultation length (Tribuo) | 7.2 min | 17.1 min | 49% |
+| ML, regression tree (Tribuo) | 7.3 min | 17.7 min | 49% |
 
 Interpretation:
 - **Rolling statistics cut the error by 13%** compared with the default.

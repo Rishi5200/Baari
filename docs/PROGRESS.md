@@ -170,12 +170,13 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Change your own password, any role including the platform admin (ADR 0016 updated): `/account/password` linked in the top bar, `OwnPasswordService` in `clinic` (current password, 8 to 72 characters, always the caller's own account). A wrong current password publishes `OwnPasswordCheckFailed`; `identity` counts it as a failed login, and the fifth locks the login and ends all of the user's sessions. After a change, `StaffPasswordChanged` (after commit) ends the user's other sessions; Spring Session now uses the indexed Redis repository to find them. English and Hindi texts. `OwnPasswordServiceIT` (7), `AccountPagesIT` (8, real logins, CSRF, two sessions). Browser check on the dev app: wrong current password shows the form error; a change logged out a second (curl) session while the browser stayed in; password changed back. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests.
 
 - [x] Doctors' weekly hours (2026-12-24, ADR 0020; the user decided that patients may join before the doctor arrives and wait from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
+- [x] The demo's 42% "inside the estimate" (2026-12-24, ADR 0021): the score used the exact range, not the rounded one patients read (63% by that), and the nightly calibration had never run because the demo is off at 02:45 UTC. Now `eta_prediction.in_shown_range` (V10, `EtaDisplay.holds`) is used everywhere, and calibration also runs at startup, still once a day. Backtest: 67% overall, 65% on joining.
 
 ## Next
 1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.
 2. Phase 10 — pilot.
 3. After all phases (user's instruction): Telegram channel, phone check, tag `phase-5`.
-4. Accuracy: the demo's analytics page showed 42% of patients starting within the first range they were shown (goal 60 to 70%); not investigated. Learning each doctor's usual late start is one candidate (ADR 0020).
+4. Accuracy: estimates still lean short. Learning each doctor's usual late start is the next candidate (ADR 0020), once there is real data.
 
 ## Open questions for the user
 None. The four earlier questions were decided on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; they can still be changed. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.

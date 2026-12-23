@@ -199,18 +199,19 @@ class PredictionLog {
                 .update();
     }
 
-    /** Fills {@code actual_wait_s} on the token's predictions that have none yet, and reports the errors. */
+    /** Fills {@code actual_wait_s} on the token's predictions that have none yet, scores and reports them. */
     void recordActuals(UUID tokenId, Instant startedAt) {
-        record Row(String trigger, String estimator, int predicted, int min, int max, int actual) {}
+        record Row(UUID id, String trigger, String estimator, int predicted, int min, int max, int actual) {}
         List<Row> rows = jdbc.sql("""
                         UPDATE eta_prediction
                            SET actual_wait_s = GREATEST(0, CAST(EXTRACT(EPOCH FROM (:startedAt - predicted_at)) AS integer))
                          WHERE token_id = :tokenId AND actual_wait_s IS NULL
-                     RETURNING trigger, estimator, predicted_wait_s, range_min_s, range_max_s, actual_wait_s
+                     RETURNING id, trigger, estimator, predicted_wait_s, range_min_s, range_max_s, actual_wait_s
                         """)
                 .param("startedAt", OffsetDateTime.ofInstant(startedAt, ZoneOffset.UTC))
                 .param("tokenId", tokenId)
                 .query((rs, n) -> new Row(
+                        rs.getObject("id", UUID.class),
                         rs.getString("trigger"),
                         rs.getString("estimator"),
                         rs.getInt("predicted_wait_s"),
@@ -224,7 +225,12 @@ class PredictionLog {
                     .tag("trigger", row.trigger())
                     .register(meters)
                     .record(Math.abs(row.actual() - row.predicted()));
-            boolean hit = row.actual() >= row.min() && row.actual() <= row.max();
+            // scored as the patient read it, not against the exact range (ADR 0021)
+            boolean hit = EtaDisplay.of(row.min(), row.max()).holds(row.actual());
+            jdbc.sql("UPDATE eta_prediction SET in_shown_range = :hit WHERE id = :id")
+                    .param("hit", hit)
+                    .param("id", row.id())
+                    .update();
             Counter.builder("baari.eta.in_range")
                     .tag("hit", Boolean.toString(hit))
                     .register(meters)

@@ -73,7 +73,7 @@ public class AccuracyReport {
         List<EstimatorAccuracy> estimators = jdbc.sql("""
                         SELECT estimator, count(*) AS n,
                                avg(abs(predicted_wait_s - actual_wait_s)) / 60.0 AS mae_min,
-                               avg(CASE WHEN actual_wait_s BETWEEN range_min_s AND range_max_s THEN 1.0 ELSE 0.0 END)
+                               avg(CASE WHEN in_shown_range THEN 1.0 ELSE 0.0 END)
                                    AS coverage
                           FROM eta_prediction
                          WHERE clinic_id = :clinicId AND actual_wait_s IS NOT NULL AND predicted_at >= :since

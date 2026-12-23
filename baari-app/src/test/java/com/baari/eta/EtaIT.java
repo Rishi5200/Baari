@@ -542,6 +542,23 @@ class EtaIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aPatientToldAFewMinutesAndSeenInHalfAMinuteCountsAsInRange() {
+        double hitsBefore = inRangeCount(true);
+        IssuedToken patient = qrJoin(); // the exact range is 0 to 0 seconds
+        CLOCK.advance(Duration.ofSeconds(35));
+        actions.callNext(doctor, queue, null);
+        actions.start(doctor, patient.tokenId());
+        awaitActuals(patient.tokenId());
+
+        assertThat(db().sql("SELECT in_shown_range FROM eta_prediction WHERE token_id = ?")
+                        .param(patient.tokenId())
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+        assertThat(inRangeCount(true) - hitsBefore).isEqualTo(1);
+    }
+
+    @Test
     void aPatientSeenAtOnceHasAnActualWaitOfZero() {
         IssuedToken patient = walkIn();
         actions.start(doctor, patient.tokenId()); // direct start, straight from WAITING
@@ -611,11 +628,11 @@ class EtaIT extends AbstractIntegrationTest {
         int n = 0;
         for (UUID tokenId : waiting) {
             for (String trigger : triggers) {
-                int actual = n++ < covered ? 600 : 2000; // range is 500 to 700
+                int actual = n++ < covered ? 600 : 2000; // shown as 10–15 minutes
                 db().sql("""
                                 INSERT INTO eta_prediction (id, token_id, clinic_id, predicted_at, trigger, position,
-                                    predicted_wait_s, range_min_s, range_max_s, estimator, actual_wait_s)
-                                VALUES (?, ?, ?, ?, ?, 1, 600, 500, 700, 'DEFAULT', ?)
+                                    predicted_wait_s, range_min_s, range_max_s, estimator, actual_wait_s, in_shown_range)
+                                VALUES (?, ?, ?, ?, ?, 1, 600, 500, 700, 'DEFAULT', ?, ?)
                                 """)
                         .params(
                                 UUID.randomUUID(),
@@ -623,7 +640,8 @@ class EtaIT extends AbstractIntegrationTest {
                                 admin.clinicId(),
                                 java.time.OffsetDateTime.ofInstant(CLOCK.instant(), java.time.ZoneOffset.UTC),
                                 trigger,
-                                actual)
+                                actual,
+                                actual == 600)
                         .update();
             }
         }
@@ -647,6 +665,18 @@ class EtaIT extends AbstractIntegrationTest {
         CLOCK.advance(Duration.ofDays(1));
         calibration.recalibrate();
         assertThat(calibration.factor(admin.clinicId())).isEqualTo(1.2);
+    }
+
+    @Test
+    void aNightTheAppWasNotRunningIsMadeUpAtStartupOncePerDay() {
+        scoredPredictions(24);
+
+        calibration.catchUp();
+        assertThat(calibration.factor(admin.clinicId())).isEqualTo(1.1);
+
+        calibration.catchUp(); // restarted again the same day
+        calibration.recalibrate(); // and still running at night
+        assertThat(calibration.factor(admin.clinicId())).isEqualTo(1.1);
     }
 
     @Test

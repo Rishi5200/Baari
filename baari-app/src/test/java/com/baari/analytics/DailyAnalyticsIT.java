@@ -28,6 +28,7 @@ import com.baari.common.ForbiddenException;
 import com.baari.common.InvalidRequestException;
 import com.baari.common.MutableClock;
 import com.baari.eta.AccuracyReport;
+import com.baari.eta.EtaDisplay;
 import com.baari.identity.internal.StaffUserDetails;
 import com.baari.queue.Priority;
 import com.baari.queue.QueueDayService;
@@ -175,10 +176,20 @@ class DailyAnalyticsIT extends AbstractIntegrationTest {
     private void joinEstimate(Clinic c, UUID tokenId, int predictedS, int minS, int maxS, int actualS) {
         jdbc.sql("""
                         INSERT INTO eta_prediction (id, token_id, clinic_id, predicted_at, trigger, position,
-                                                    predicted_wait_s, range_min_s, range_max_s, estimator, actual_wait_s)
-                        VALUES (?, ?, ?, ?, 'JOIN', 1, ?, ?, ?, 'DEFAULT', ?)
+                                                    predicted_wait_s, range_min_s, range_max_s, estimator, actual_wait_s,
+                                                    in_shown_range)
+                        VALUES (?, ?, ?, ?, 'JOIN', 1, ?, ?, ?, 'DEFAULT', ?, ?)
                         """)
-                .params(UUID.randomUUID(), tokenId, c.admin().clinicId(), odt(NOW), predictedS, minS, maxS, actualS)
+                .params(
+                        UUID.randomUUID(),
+                        tokenId,
+                        c.admin().clinicId(),
+                        odt(NOW),
+                        predictedS,
+                        minS,
+                        maxS,
+                        actualS,
+                        EtaDisplay.of(minS, maxS).holds(actualS))
                 .update();
     }
 
