@@ -71,7 +71,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     environment:
       POSTGRES_DB: baari
@@ -143,7 +143,7 @@ services:
   # Nightly pg_dump at 02:00 clinic time into BAARI_BACKUP_DIR on the host, keeping 14 days.
   # Copying that directory off the machine (rclone, rsync, object storage) is the host's job.
   backup:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     environment:
       PGHOST: postgres
