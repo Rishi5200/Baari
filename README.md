@@ -171,6 +171,11 @@ Things to try:
   key is shown once, when the queue is created.
 - **Check the cross-instance updates:** `sh ops/check-fanout.sh`
 
+To let **phones on the same Wi-Fi** join by scanning the QR code, add `--env-file ops/lan.env` after
+`--env-file ops/demo.env` in the start command. Then open `http://<your computer's Wi-Fi address>` instead
+of `localhost`, log in as `sharma-admin` and open a queue's poster: its QR code uses the address in the
+browser. The demo logins are public, so do this only on a network you trust.
+
 Stop it with `docker compose -f ops/docker-compose.prod.yml --env-file ops/demo.env down -v`.
 
 ### Development
