@@ -118,6 +118,9 @@ final class LiveDriver {
     static DrivePolicy.Board parseBoard(String body) {
         Map<String, Object> root = (Map<String, Object>) Json.parse(body);
         Map<String, Object> day = (Map<String, Object>) root.get("day");
+        if (day == null) {
+            return DrivePolicy.Board.noDay(); // the queue exists but nobody has opened it today
+        }
         return new DrivePolicy.Board(
                 (String) day.get("status"),
                 toks(root.get("waiting")),

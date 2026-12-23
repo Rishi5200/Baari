@@ -184,6 +184,14 @@ class DrivePolicyTest {
     }
 
     @Test
+    void aBoardWhoseDayIsNotOpenedYetMakesTheDriverOpenIt() {
+        Board board = LiveDriver.parseBoard("""
+                { "day": null, "waiting": [], "called": [], "inConsultation": [], "noShow": [], "finished": [] }
+                """);
+        assertThat(quiet().decide(board, T0, TICK)).containsExactly(new OpenDay());
+    }
+
+    @Test
     void busyHourRateAveragesTheHoursWithArrivals() {
         SimConfig cfg = SimConfig.parse("""
                 { "clinic": "T", "sessions": [ { "start": "09:00", "end": "11:00" } ],
