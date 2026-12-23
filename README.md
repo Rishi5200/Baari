@@ -107,11 +107,11 @@ the patient joins, and at 10, 5, 3 and 1 places to go.
 
 | Estimator | Wait MAE | p90 error | Range holds the actual wait |
 |---|---:|---:|---:|
-| Default (6 min per patient) | 8.5 min | 21.6 min | 44% |
-| Rolling per-doctor statistics | 7.4 min | 17.9 min | 45% |
-| Rolling + nightly range calibration (**served**) | 7.4 min | 17.9 min | **66%** (target 60 to 70%) |
-| ML, linear model of consultation length (Tribuo) | 7.4 min | 17.6 min | 46% |
-| ML, regression tree (Tribuo) | 7.5 min | 18.0 min | 44% |
+| Default (6 min per patient) | 8.4 min | 20.9 min | 44% |
+| Rolling per-doctor statistics | 7.3 min | 17.5 min | 45% |
+| Rolling + nightly range calibration (**served**) | 7.3 min | 17.5 min | **66%** (target 60 to 70%) |
+| ML, linear model of consultation length (Tribuo) | 7.2 min | 17.1 min | 46% |
+| ML, regression tree (Tribuo) | 7.3 min | 17.7 min | 44% |
 
 Interpretation:
 - **Rolling statistics cut the error by 13%** compared with the default.
@@ -120,8 +120,10 @@ Interpretation:
 - **The ML models tie with Rolling on simulated data**, so they are not promoted. A model replaces the
   current one only if it is 5% better on held-out days. The pipeline (nightly training, promotion,
   serving, fallback) runs, and real clinic data will show whether ML is worth it.
-- **All estimates lean short**, because late doctor arrivals are not modelled. The full report covers
-  this: [`docs/eta-evaluation.md`](docs/eta-evaluation.md).
+- **A wait before the doctor arrives is counted from their start time** (weekly hours per doctor). For
+  patients who join that early, the error falls from 27.9 to 17.6 minutes.
+- **All estimates still lean short**; doctors who start late are one reason, and that is not modelled.
+  Full report: [`docs/eta-evaluation.md`](docs/eta-evaluation.md).
 
 ## Concurrency guarantees, and the tests that prove them
 
@@ -227,6 +229,6 @@ Privacy:
 
 - **Telegram and SMS alerts.** The notification pipeline is built and tested; the real channels are next.
 - **A real-clinic pilot,** to retrain on real data and publish the real accuracy numbers.
-- **Session timetables,** so the estimate knows when the doctor starts. This is the largest remaining error.
+- **Learning how late each doctor usually starts,** on top of the weekly hours.
 - **WhatsApp notifications, appointments mixed with walk-ins, and ABDM Scan & Share** for patient
   registration with India's health ID.

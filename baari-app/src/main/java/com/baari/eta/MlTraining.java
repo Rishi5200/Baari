@@ -170,7 +170,11 @@ public class MlTraining {
         List<WaitReplay.Observation> observations = WaitReplay.replay(
                 testTokens,
                 variants,
-                new WaitReplay.Settings(zone, eta.transitionGapSeconds(), queues.policySettings(clinicId)));
+                new WaitReplay.Settings(
+                        zone,
+                        eta.transitionGapSeconds(),
+                        queues.policySettings(clinicId),
+                        directory.doctorHours(clinicId)));
         Map<String, WaitReplay.Stats> wait = new LinkedHashMap<>();
         for (WaitReplay.Variant v : variants) {
             wait.put(

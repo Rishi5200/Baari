@@ -10,6 +10,8 @@ import com.baari.events.ProcessedEvents;
 import com.baari.queue.QueueQueryService;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -42,6 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
 class NotificationPlanner {
 
     private static final String NAME = "notification-planner";
+
+    /** How long before the doctor's start time early joiners are told to come back. */
+    static final Duration LEAD_BEFORE_DOCTOR = Duration.ofMinutes(20);
 
     /** The consumer name used for dedup; also the Kafka group (a prefix lets tests keep contexts apart). */
     private final String consumer;
@@ -125,30 +130,49 @@ class NotificationPlanner {
                     .map(info -> ClinicSettings.or(info.settings().notifyAheadCount(), props.notifyAheadCount()))
                     .orElse(props.notifyAheadCount());
             Map<UUID, TokenEstimate> estimates = eta.estimates(queueId);
+            // Before the doctor comes, being near the front is no reason to hurry back. The alert is
+            // sent only once, so it is planned for shortly before the start (ADR 0020).
+            Instant now = clock.instant();
+            Instant due = eta.doctorArrival(queueId)
+                    .map(at -> at.minus(LEAD_BEFORE_DOCTOR))
+                    .filter(at -> at.isAfter(now))
+                    .orElse(now);
             estimates.forEach((tokenId, estimate) -> {
                 if (estimate.position() <= ahead) {
-                    planFor(tokenId, NotificationKind.NEAR_TURN);
+                    planFor(tokenId, NotificationKind.NEAR_TURN, due);
                 }
             });
         });
     }
 
-    /** One PENDING row per channel that can reach the token; a row that exists is left alone. */
     private void planFor(UUID tokenId, NotificationKind kind) {
+        planFor(tokenId, kind, clock.instant());
+    }
+
+    /**
+     * One PENDING row per channel that can reach the token. A row that exists is left alone, except
+     * that an unsent one is brought forward when it is now due sooner (the doctor began early).
+     */
+    private void planFor(UUID tokenId, NotificationKind kind, Instant dueAt) {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        OffsetDateTime due = OffsetDateTime.ofInstant(dueAt, ZoneOffset.UTC);
         for (NotificationChannel channel : channels) {
             if (!channel.canReach(tokenId)) {
                 continue;
             }
             jdbc.sql("""
                             INSERT INTO notification (id, token_id, kind, channel, status, next_attempt_at, created_at)
-                            VALUES (:id, :tokenId, :kind, :channel, 'PENDING', :now, :now)
-                            ON CONFLICT (token_id, kind, channel) DO NOTHING
+                            VALUES (:id, :tokenId, :kind, :channel, 'PENDING', :due, :now)
+                            ON CONFLICT (token_id, kind, channel) DO UPDATE
+                                SET next_attempt_at = EXCLUDED.next_attempt_at
+                              WHERE notification.status = 'PENDING' AND notification.attempts = 0
+                                AND notification.next_attempt_at > EXCLUDED.next_attempt_at
                             """)
                     .param("id", com.baari.common.Ids.newId())
                     .param("tokenId", tokenId)
                     .param("kind", kind.name())
                     .param("channel", channel.name())
+                    .param("due", due)
                     .param("now", now)
                     .update();
         }

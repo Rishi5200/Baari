@@ -40,6 +40,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Snapshots are complete state, never deltas, so a client that missed messages (network gap,
  * reconnect) is correct again after the next one.
  *
+ * <p>A queue where nothing changes is refreshed once a minute, so waits keep counting down.
+ *
  * <p>Load (Phase 8 load test, ADR 0014): building a snapshot reads the database, and a queue may have
  * hundreds of patients watching. So at most one flush per queue runs at a time (changes arriving
  * meanwhile are merged into the next one), and all snapshot builds share {@link #SNAPSHOT_PERMITS}
@@ -50,8 +52,14 @@ public class SseHub {
 
     private static final Logger log = LoggerFactory.getLogger(SseHub.class);
 
+    /** Stands in for the sequence number when a snapshot is sent although nothing changed. */
+    private static final long NO_CHANGE = -1;
+
     static final Duration COALESCE = Duration.ofMillis(200);
     static final Duration HEARTBEAT = Duration.ofSeconds(15);
+    /** A queue without changes gets a fresh snapshot after this many heartbeats (one minute). */
+    static final int QUIET_HEARTBEATS = 4;
+
     static final Duration TIMEOUT = Duration.ofMinutes(30);
     /** Snapshot builds running at once across all queues: well under the database pool (10). */
     static final int SNAPSHOT_PERMITS = 4;
@@ -64,6 +72,9 @@ public class SseHub {
     private final Map<UUID, Set<Subscriber>> byQueue = new ConcurrentHashMap<>();
     /** Highest sequence number waiting to be broadcast, per queue. Present = a flush is scheduled. */
     private final Map<UUID, Long> pending = new ConcurrentHashMap<>();
+
+    /** Heartbeats since the last broadcast, per queue being watched. */
+    private final Map<UUID, Integer> quietFor = new ConcurrentHashMap<>();
 
     private final Map<String, AtomicInteger> connectionCounts = new ConcurrentHashMap<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
@@ -163,6 +174,7 @@ public class SseHub {
         // Remove before reading the subscribers: a change that arrives from now on schedules a
         // new flush, so no change is ever swallowed by a flush that already started.
         Long seq = pending.remove(queueId);
+        quietFor.remove(queueId);
         Set<Subscriber> set = byQueue.get(queueId);
         if (seq == null || set == null) {
             flushing.remove(queueId);
@@ -209,7 +221,7 @@ public class SseHub {
             snapshotPermits.release();
         }
         try {
-            subscriber.deliver(Long.toString(seq), snapshot);
+            subscriber.deliver(seq == NO_CHANGE ? null : Long.toString(seq), snapshot);
         } catch (RuntimeException e) {
             // the client went away mid-write
             log.debug("closing stream of type {}: {}", subscriber.type, e.toString());
@@ -225,6 +237,20 @@ public class SseHub {
                         unregister(subscriber);
                     }
                 }));
+        refreshQuietQueues();
+    }
+
+    /**
+     * Wait times change with the clock too. In a busy queue the next change carries them along, but
+     * before the doctor arrives nothing happens for a long time (ADR 0020).
+     */
+    private void refreshQuietQueues() {
+        quietFor.keySet().retainAll(byQueue.keySet());
+        for (UUID queueId : byQueue.keySet()) {
+            if (quietFor.merge(queueId, 1, Integer::sum) >= QUIET_HEARTBEATS) {
+                queueChanged(queueId, NO_CHANGE);
+            }
+        }
     }
 
     private AtomicInteger counter(String type) {

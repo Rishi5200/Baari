@@ -4,11 +4,14 @@ import com.baari.clinic.DoctorAdminService;
 import com.baari.clinic.DoctorDetails;
 import com.baari.clinic.DoctorView;
 import com.baari.clinic.StaffPrincipal;
+import com.baari.common.InvalidRequestException;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,21 +39,22 @@ class DoctorPages {
 
     @GetMapping("/new")
     String newForm(Model model) {
-        return form(model, null, new DoctorDetails("", ""));
+        return form(model, null, DoctorForm.empty());
     }
 
     @PostMapping
     String create(
             StaffPrincipal caller,
-            @Valid @ModelAttribute("form") DoctorDetails form,
+            @Valid @ModelAttribute("form") DoctorForm form,
             BindingResult result,
             Model model,
             RedirectAttributes redirect) {
-        if (result.hasErrors()) {
+        Optional<DoctorDetails> details = read(form, result);
+        if (details.isEmpty()) {
             model.addAttribute("errors", FormErrors.of(result));
             return form(model, null, form);
         }
-        doctors.create(caller, form);
+        doctors.create(caller, details.get());
         redirect.addFlashAttribute("flash", "Doctor added.");
         return "redirect:/admin/doctors";
     }
@@ -58,22 +62,23 @@ class DoctorPages {
     @GetMapping("/{id}/edit")
     String editForm(StaffPrincipal caller, @PathVariable UUID id, Model model) {
         DoctorView doctor = doctors.get(caller, id);
-        return form(model, doctor.id(), new DoctorDetails(doctor.name(), doctor.roomLabel()));
+        return form(model, doctor.id(), DoctorForm.of(doctor));
     }
 
     @PostMapping("/{id}")
     String update(
             StaffPrincipal caller,
             @PathVariable UUID id,
-            @Valid @ModelAttribute("form") DoctorDetails form,
+            @Valid @ModelAttribute("form") DoctorForm form,
             BindingResult result,
             Model model,
             RedirectAttributes redirect) {
-        if (result.hasErrors()) {
+        Optional<DoctorDetails> details = read(form, result);
+        if (details.isEmpty()) {
             model.addAttribute("errors", FormErrors.of(result));
             return form(model, id, form);
         }
-        doctors.update(caller, id, form);
+        doctors.update(caller, id, details.get());
         redirect.addFlashAttribute("flash", "Doctor saved.");
         return "redirect:/admin/doctors";
     }
@@ -86,7 +91,21 @@ class DoctorPages {
         return "redirect:/admin/doctors";
     }
 
-    private static String form(Model model, UUID doctorId, DoctorDetails form) {
+    /** The form as the service wants it, or empty with the reasons in {@code result}. */
+    private static Optional<DoctorDetails> read(DoctorForm form, BindingResult result) {
+        if (result.hasErrors()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(form.toDetails());
+        } catch (InvalidRequestException e) {
+            // WorkingHours decides what makes sense; the form shows its message under the hours
+            result.addError(new FieldError("form", "hours", e.getMessage()));
+            return Optional.empty();
+        }
+    }
+
+    private static String form(Model model, UUID doctorId, DoctorForm form) {
         model.addAttribute("doctorId", doctorId);
         model.addAttribute("form", form);
         return "admin/doctor-form";

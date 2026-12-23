@@ -42,15 +42,16 @@ public class DoctorAdminService {
     @Transactional
     public DoctorView create(StaffPrincipal caller, @Valid DoctorDetails details) {
         UUID clinicId = Permissions.requireClinicAdmin(caller);
-        return doctors.save(new DoctorEntity(Ids.newId(), clinicId, details.name(), details.roomLabel()))
-                .toView();
+        DoctorEntity doctor = new DoctorEntity(Ids.newId(), clinicId, details.name(), details.roomLabel());
+        doctor.update(details);
+        return doctors.save(doctor).toView();
     }
 
     @Transactional
     public DoctorView update(StaffPrincipal caller, UUID doctorId, @Valid DoctorDetails details) {
         UUID clinicId = Permissions.requireClinicAdmin(caller);
         DoctorEntity doctor = find(doctorId, clinicId);
-        doctor.update(details.name(), details.roomLabel());
+        doctor.update(details);
         return doctor.toView();
     }
 

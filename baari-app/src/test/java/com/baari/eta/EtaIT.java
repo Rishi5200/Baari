@@ -18,6 +18,7 @@ import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.clinic.WorkingHours;
 import com.baari.common.MutableClock;
 import com.baari.common.NotFoundException;
 import com.baari.queue.IssuedToken;
@@ -31,8 +32,10 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -362,6 +365,78 @@ class EtaIT extends AbstractIntegrationTest {
 
         CLOCK.advance(Duration.ofDays(1)); // the next day has not been opened
         assertThat(eta.typicalWait(queue)).isEmpty();
+    }
+
+    // --- the doctor's hours (ADR 0020) ---
+
+    /** Saturday 14 November 2026, like NOW. */
+    private void doctorHours(String start, String end) {
+        awaitNotificationPlanner();
+        doctorAdmin.update(
+                admin,
+                doctor.doctorId(),
+                new DoctorDetails(
+                        "Dr. Sharma",
+                        null,
+                        new WorkingHours(List.of(new WorkingHours.Session(
+                                DayOfWeek.SATURDAY, LocalTime.parse(start), LocalTime.parse(end))))));
+    }
+
+    @Test
+    void whoeverJoinsBeforeTheDoctorArrivesWaitsFromTheStartTime() {
+        doctorHours("10:45", "13:30"); // now it is 10:00
+        assertThat(eta.typicalWait(queue)).contains(new EtaDisplay(EtaDisplay.Kind.RANGE, 50, 60));
+        IssuedToken first = walkIn();
+        IssuedToken second = walkIn();
+
+        assertThat(eta.estimates(queue).get(first.tokenId()).waitSeconds()).isEqualTo(45 * 60);
+        assertThat(eta.estimates(queue).get(second.tokenId()).waitSeconds()).isEqualTo(45 * 60 + 390);
+        assertThat(eta.patientView(first.publicCode()).doctorStartsAt()).isEqualTo("10:45 am");
+        assertThat(eta.doctorArrival(queue)).contains(NOW.plus(Duration.ofMinutes(45)));
+
+        CLOCK.advance(Duration.ofMinutes(45)); // the start time, and nobody has been called yet
+        assertThat(eta.estimates(queue).get(first.tokenId()).waitSeconds()).isZero();
+        assertThat(eta.patientView(first.publicCode()).doctorStartsAt()).isNull();
+    }
+
+    @Test
+    void aDoctorWhoBeginsEarlyIsHere() {
+        doctorHours("10:45", "13:30");
+        walkIn();
+        IssuedToken second = walkIn();
+        assertThat(eta.patientView(second.publicCode()).eta().fromMinutes()).isGreaterThanOrEqualTo(40);
+
+        actions.callNext(doctor, queue, null);
+
+        assertThat(eta.doctorArrival(queue)).isEmpty();
+        assertThat(eta.patientView(second.publicCode()).eta()).isEqualTo(new EtaDisplay(EtaDisplay.Kind.RANGE, 5, 10));
+    }
+
+    @Test
+    void aShortWaitShownEarlierGivesWayWhenTheDoctorCannotBeHereYet() {
+        IssuedToken first = walkIn();
+        assertThat(eta.patientView(first.publicCode()).eta().kind()).isEqualTo(EtaDisplay.Kind.FEW_MINUTES);
+
+        doctorHours("11:30", "13:30");
+        CLOCK.advance(Duration.ofSeconds(11)); // past the projection cache
+
+        // smoothing alone would let the shown range grow by five minutes at a time
+        assertThat(eta.patientView(first.publicCode()).eta()).isEqualTo(new EtaDisplay(EtaDisplay.Kind.RANGE, 90, 100));
+    }
+
+    @Test
+    void theJoinPageKnowsTheStartTimeBeforeTheDayIsOpenedAndForgetsItOnceClosed() {
+        doctorHours("10:45", "13:30");
+        CLOCK.advance(Duration.ofSeconds(11)); // past the projection cache
+        assertThat(eta.doctorArrival(queue)).isPresent();
+        days.close(admin, queue);
+        assertThat(eta.doctorArrival(queue)).isEmpty();
+
+        CLOCK.advance(Duration.ofDays(7)); // next Saturday, not opened
+        assertThat(eta.doctorArrival(queue))
+                .contains(NOW.plus(Duration.ofDays(7)).plus(Duration.ofMinutes(45)));
+        CLOCK.advance(Duration.ofDays(1)); // Sunday: no hours
+        assertThat(eta.doctorArrival(queue)).isEmpty();
     }
 
     @Test

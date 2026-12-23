@@ -133,6 +133,7 @@ class PatientPages {
         PublicQueueView queue = view.queue();
         model.addAttribute("queue", queue);
         model.addAttribute("typicalWait", view.typicalWait());
+        model.addAttribute("doctorStartsAt", view.doctorStartsAt());
         model.addAttribute("clinicSlug", clinicSlug);
         model.addAttribute("queueSlug", queueSlug);
         model.addAttribute("name", name);
@@ -149,6 +150,7 @@ class PatientPages {
         PatientTokenView patient = eta.patientView(publicCode);
         model.addAttribute("view", patient.token());
         model.addAttribute("eta", patient.eta());
+        model.addAttribute("doctorStartsAt", patient.doctorStartsAt());
         model.addAttribute("publicCode", publicCode);
         return "patient/token";
     }

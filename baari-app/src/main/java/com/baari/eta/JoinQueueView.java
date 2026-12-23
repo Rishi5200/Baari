@@ -8,5 +8,7 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
  * joined now. The queue's fields stay at the top level of the JSON.
  *
  * @param typicalWait null unless the queue is open and a doctor is serving
+ * @param doctorStartsAt clock time such as "9:30 am" while no doctor is here yet, also before the day
+ *     is opened; null otherwise
  */
-public record JoinQueueView(@JsonUnwrapped PublicQueueView queue, EtaDisplay typicalWait) {}
+public record JoinQueueView(@JsonUnwrapped PublicQueueView queue, EtaDisplay typicalWait, String doctorStartsAt) {}

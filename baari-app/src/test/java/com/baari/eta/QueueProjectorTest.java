@@ -285,6 +285,89 @@ class QueueProjectorTest {
         assertThat(waits(result)).containsExactly(300);
     }
 
+    // --- doctors who are not here yet (ADR 0020) ---
+
+    private static Server absent(UUID doctor, DoctorPresence presence) {
+        return new Server(doctor, null, Sessions.SoFar.NONE, presence);
+    }
+
+    @Test
+    void beforeTheSessionWaitsAreCountedFromTheStartTime() {
+        List<Projection> result = QueueProjector.project(
+                input(
+                        List.of(absent(DOCTOR_A, DoctorPresence.coming(NOW.plusSeconds(1800)))),
+                        List.of(),
+                        waiting(1, Priority.NORMAL),
+                        waiting(2, Priority.NORMAL)),
+                fixed(300),
+                new Params(30, 0, 1));
+
+        assertThat(waits(result)).containsExactly(1800, 2130);
+    }
+
+    @Test
+    void aStartTimeThatHasPassedMeansNow() {
+        Server late = absent(DOCTOR_A, DoctorPresence.coming(NOW.minusSeconds(60)));
+
+        assertThat(waits(QueueProjector.project(
+                        input(List.of(late), List.of(), waiting(1, Priority.NORMAL)), fixed(300), NO_GAP)))
+                .containsExactly(0);
+    }
+
+    @Test
+    void inAPoolTheDoctorWhoIsHereTakesPatientsUntilTheOtherArrives() {
+        List<Projection> result = QueueProjector.project(
+                input(
+                        List.of(absent(DOCTOR_A, DoctorPresence.coming(NOW.plusSeconds(500))), free(DOCTOR_B)),
+                        List.of(),
+                        waiting(1, Priority.NORMAL),
+                        waiting(2, Priority.NORMAL),
+                        waiting(3, Priority.NORMAL),
+                        waiting(4, Priority.NORMAL)),
+                fixed(300),
+                NO_GAP);
+
+        // B at 0 and 300, A at 500 on arrival, B again at 600
+        assertThat(waits(result)).containsExactly(0, 300, 500, 600);
+    }
+
+    @Test
+    void aDoctorAwayForTheDayTakesNobodyUnlessAllAreAway() {
+        Server away = absent(DOCTOR_A, DoctorPresence.AWAY);
+        TokenView[] two = {waiting(1, Priority.NORMAL), waiting(2, Priority.NORMAL)};
+
+        assertThat(waits(QueueProjector.project(
+                        input(List.of(away, free(DOCTOR_B)), List.of(), two), fixed(300), NO_GAP)))
+                .containsExactly(0, 300);
+        assertThat(waits(QueueProjector.project(input(List.of(away), List.of(), two), fixed(300), NO_GAP)))
+                .containsExactly(0, 300);
+    }
+
+    @Test
+    void aDoctorWithSomeoneInTheRoomIsHereWhateverTheHoursSay() {
+        Consult current = new Consult(new UUID(9, 9), VisitType.NEW, NOW);
+        Server working = new Server(
+                DOCTOR_A, current, Sessions.SoFar.NONE.next(NOW), DoctorPresence.coming(NOW.plusSeconds(9000)));
+
+        assertThat(waits(QueueProjector.project(
+                        input(List.of(working), List.of(), waiting(1, Priority.NORMAL)), fixed(300), NO_GAP)))
+                .containsExactly(300);
+        assertThat(QueueProjector.firstArrival(List.of(working))).isEmpty();
+    }
+
+    @Test
+    void theFirstArrivalIsKnownOnlyWhileNobodyIsHere() {
+        Server early = absent(DOCTOR_A, DoctorPresence.coming(NOW.plusSeconds(600)));
+        Server later = absent(DOCTOR_B, DoctorPresence.coming(NOW.plusSeconds(900)));
+        Server away = absent(DOCTOR_B, DoctorPresence.AWAY);
+
+        assertThat(QueueProjector.firstArrival(List.of(later, early))).contains(NOW.plusSeconds(600));
+        assertThat(QueueProjector.firstArrival(List.of(away, early))).contains(NOW.plusSeconds(600));
+        assertThat(QueueProjector.firstArrival(List.of(early, free(DOCTOR_B)))).isEmpty();
+        assertThat(QueueProjector.firstArrival(List.of(away))).isEmpty();
+        assertThat(QueueProjector.firstArrival(List.of())).isEmpty();
+    }
+
     // --- ranges ---
 
     @Test
@@ -417,8 +500,11 @@ class QueueProjectorTest {
         Instant sessionStart = NOW.minus(java.time.Duration.ofMinutes(40));
         Instant currentStart = NOW.minus(java.time.Duration.ofMinutes(2));
         Sessions.SoFar session = new Sessions.SoFar(4, sessionStart, currentStart);
-        Server busy =
-                new Server(DOCTOR_A, new QueueProjector.Consult(new UUID(9, 9), VisitType.NEW, currentStart), session);
+        Server busy = new Server(
+                DOCTOR_A,
+                new QueueProjector.Consult(new UUID(9, 9), VisitType.NEW, currentStart),
+                session,
+                DoctorPresence.HERE);
         QueueProjector.project(
                 input(List.of(busy), List.of(), waiting(1, Priority.PRIORITY)),
                 stub(new Distribution(300, 300, 300), seen),

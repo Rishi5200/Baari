@@ -12,11 +12,12 @@
 
   <p th:if="${#lists.isEmpty(doctors)}" class="muted">No doctors yet.</p>
   <table th:unless="${#lists.isEmpty(doctors)}">
-    <thead><tr><th>Name</th><th>Room</th><th>Status</th><th th:if="${isClinicAdmin}"></th></tr></thead>
+    <thead><tr><th>Name</th><th>Room</th><th>Hours</th><th>Status</th><th th:if="${isClinicAdmin}"></th></tr></thead>
     <tbody>
     <tr th:each="d : ${doctors}" th:classappend="${d.active()} ? '' : 'inactive'">
       <td th:text="${d.name()}">Dr. Name</td>
       <td th:text="${d.roomLabel()}">Room 1</td>
+      <td><div th:each="line : ${T(com.baari.web.HoursText).of(d.hours())}" th:text="${line}">Mon–Sat 09:30–13:30</div></td>
       <td th:text="${d.active()} ? 'Active' : 'Inactive'">Active</td>
       <td th:if="${isClinicAdmin}" class="actions">
         <a th:href="@{/admin/doctors/{id}/edit(id=${d.id()})}">Edit</a>

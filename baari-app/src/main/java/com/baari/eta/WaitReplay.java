@@ -1,5 +1,6 @@
 package com.baari.eta;
 
+import com.baari.clinic.WorkingHours;
 import com.baari.queue.HistoricalToken;
 import com.baari.queue.NextTokenPolicy;
 import com.baari.queue.Priority;
@@ -22,6 +23,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Replays a past queue day through the real {@link QueueProjector} and scores each way of predicting
@@ -45,8 +47,9 @@ public final class WaitReplay {
     /** One way of predicting: an estimator and the range widening factor it runs with. */
     public record Variant(String name, ServiceTimeEstimator estimator, double calibration) {}
 
-    /** One scored prediction, in seconds. */
-    public record Observation(String variant, String trigger, int predictedS, int minS, int maxS, int actualS) {
+    /** One scored prediction, made at {@code at}; the rest in seconds. */
+    public record Observation(
+            String variant, String trigger, Instant at, int predictedS, int minS, int maxS, int actualS) {
         public int errorS() {
             return predictedS - actualS;
         }
@@ -59,7 +62,9 @@ public final class WaitReplay {
     /** Summary of a set of observations, in minutes. */
     public record Stats(int n, double maeMin, double medianMin, double p90Min, double biasMin, double coverage) {}
 
-    public record Settings(ZoneId zone, int transitionGapSeconds, NextTokenPolicy.Settings policy) {}
+    /** @param hours weekly hours by doctor; a doctor who is missing has none */
+    public record Settings(
+            ZoneId zone, int transitionGapSeconds, NextTokenPolicy.Settings policy, Map<UUID, WorkingHours> hours) {}
 
     /** Replays every queue day in {@code tokens}; days are independent of each other. */
     public static List<Observation> replay(List<HistoricalToken> tokens, List<Variant> variants, Settings settings) {
@@ -132,7 +137,15 @@ public final class WaitReplay {
                 if (current != null && session.started() == 0) {
                     session = Sessions.SoFar.NONE.next(current.startedAt());
                 }
-                servers.add(new QueueProjector.Server(d, current, session));
+                Instant lastActive = rows.stream()
+                        .filter(r -> d.equals(r.doctorId()))
+                        .flatMap(r -> Stream.of(r.calledAt(), r.consultStartedAt()))
+                        .filter(at -> at != null && !at.isAfter(now))
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
+                WorkingHours hours = settings.hours().getOrDefault(d, WorkingHours.NONE);
+                servers.add(new QueueProjector.Server(
+                        d, current, session, DoctorPresence.of(hours, lastActive, now, settings.zone())));
             }
             List<QueueProjector.Called> called = rows.stream()
                     .filter(r -> r.calledAt() != null
@@ -201,6 +214,7 @@ public final class WaitReplay {
                         out.add(new Observation(
                                 e.getKey(),
                                 trigger,
+                                now,
                                 mine.waitSeconds(),
                                 mine.rangeMinSeconds(),
                                 mine.rangeMaxSeconds(),

@@ -8,5 +8,6 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
  * at the top level of the JSON, so pages and clients read them as before.
  *
  * @param eta null unless the patient is waiting, the queue is running and a doctor is serving
+ * @param doctorStartsAt as in {@link JoinQueueView}; null unless the patient is waiting
  */
-public record PatientTokenView(@JsonUnwrapped PublicTokenView token, EtaDisplay eta) {}
+public record PatientTokenView(@JsonUnwrapped PublicTokenView token, EtaDisplay eta, String doctorStartsAt) {}

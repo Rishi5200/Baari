@@ -110,6 +110,14 @@ public class QueueDirectory {
                 .orElse(Map.of());
     }
 
+    /** The weekly hours of every doctor of a clinic, active or not, for replaying past days. */
+    @Transactional(readOnly = true)
+    public Map<UUID, WorkingHours> doctorHours(UUID clinicId) {
+        return doctors.findAllByClinicIdOrderByName(clinicId).stream()
+                .map(DoctorEntity::toView)
+                .collect(Collectors.toMap(DoctorView::id, DoctorView::hours));
+    }
+
     /** What the clinic has overridden; nothing for an unknown clinic. */
     @Transactional(readOnly = true)
     public ClinicSettings settings(UUID clinicId) {

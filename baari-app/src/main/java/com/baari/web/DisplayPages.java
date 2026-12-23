@@ -40,6 +40,7 @@ class DisplayPages {
         DisplayBoardView view = eta.displayBoard(queueId, key);
         model.addAttribute("board", view.board());
         model.addAttribute("typicalWait", view.typicalWait());
+        model.addAttribute("doctorStartsAt", view.doctorStartsAt());
         model.addAttribute("queueId", queueId);
         model.addAttribute("key", key);
         model.addAttribute("joinLink", queries.displayJoinLink(queueId, key).orElse(null));

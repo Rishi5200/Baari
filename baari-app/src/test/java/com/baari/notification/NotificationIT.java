@@ -2,6 +2,7 @@ package com.baari.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.baari.AbstractIntegrationTest;
 import com.baari.clinic.ClinicAdminService;
@@ -17,6 +18,7 @@ import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.clinic.WorkingHours;
 import com.baari.events.EventHeaders;
 import com.baari.events.EventTopics;
 import com.baari.queue.IssuedToken;
@@ -30,6 +32,12 @@ import com.baari.queue.VisitType;
 import com.baari.queue.WalkInRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -395,6 +403,47 @@ class NotificationIT extends AbstractIntegrationTest {
         actions.callNext(doctor, queue, null);
         awaitPlanned(second.tokenId(), "NEAR_TURN");
         assertThat(rows(third.tokenId(), "NEAR_TURN")).isZero();
+    }
+
+    /** Runs on the real clock, so the doctor's session of today is set around the present time. */
+    @Test
+    void earlyJoinersAreToldToComeBackShortlyBeforeTheDoctorStartsOrWhenTheDoctorBeginsEarly() {
+        ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"));
+        assumeTrue(now.getHour() < 21, "needs a start time later today");
+        LocalTime start = now.toLocalTime().plusHours(2).truncatedTo(ChronoUnit.MINUTES);
+        doctorAdmin.update(
+                admin,
+                doctor.doctorId(),
+                new DoctorDetails(
+                        "Dr. Sharma",
+                        null,
+                        new WorkingHours(
+                                List.of(new WorkingHours.Session(now.getDayOfWeek(), start, start.plusMinutes(30))))));
+        IssuedToken first = walkIn();
+        IssuedToken second = walkIn();
+        awaitPlanned(first.tokenId(), "NEAR_TURN");
+        awaitPlanned(second.tokenId(), "NEAR_TURN");
+
+        dispatchAll();
+        assertThat(channel.sentTo(second.tokenId())).isEmpty();
+        assertThat(dueAt(second.tokenId()))
+                .isEqualTo(now.with(start).minusMinutes(20).toInstant());
+
+        actions.callNext(doctor, queue, null); // two hours early
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> !dueAt(second.tokenId()).isAfter(Instant.now()));
+        dispatchAll();
+        assertThat(channel.sentTo(second.tokenId())).hasSize(1);
+        assertThat(status(first.tokenId(), "NEAR_TURN")).isNotEqualTo("SENT");
+    }
+
+    private Instant dueAt(UUID tokenId) {
+        return jdbc.sql("SELECT next_attempt_at FROM notification"
+                        + " WHERE token_id = ? AND kind = 'NEAR_TURN' AND channel = 'TEST'")
+                .param(tokenId)
+                .query(OffsetDateTime.class)
+                .single()
+                .toInstant();
     }
 
     private void makeDueNow(UUID tokenId) {

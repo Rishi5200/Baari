@@ -3,6 +3,7 @@ package com.baari.eta;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.baari.clinic.WorkingHours;
 import com.baari.eta.Backtest.Row;
 import com.baari.eta.WaitReplay.Observation;
 import com.baari.queue.Priority;
@@ -20,7 +21,8 @@ class BacktestTest {
 
     private static final LocalDate DAY1 = LocalDate.of(2026, 11, 1);
     private static final LocalDate DAY2 = LocalDate.of(2026, 11, 2);
-    private static final Backtest.Settings SETTINGS = new Backtest.Settings(1, 360, 20, 30, ZoneId.of("UTC"));
+    private static final Backtest.Settings SETTINGS =
+            new Backtest.Settings(1, 360, 20, 30, ZoneId.of("UTC"), WorkingHours.NONE);
 
     private static Instant at(LocalDate day, String hhmmss) {
         return Instant.parse(day + "T" + hhmmss + "Z");
@@ -88,6 +90,20 @@ class BacktestTest {
     }
 
     @Test
+    void withTheDoctorsHoursAnEarlyJoinIsCountedFromTheStartTime() {
+        List<Row> rows = new ArrayList<>(history());
+        rows.add(row(DAY2, 1, "08:40:00", "09:05:00", "09:05:30", "09:10:30"));
+        Backtest.Settings known =
+                new Backtest.Settings(1, 360, 20, 30, ZoneId.of("UTC"), Backtest.everyDay("09:00-13:00"));
+
+        Observation blind = find(Backtest.run(rows, SETTINGS).observations(), "DEFAULT", "JOIN", 0);
+        Observation informed = find(Backtest.run(rows, known).observations(), "DEFAULT", "JOIN", 1200);
+
+        assertThat(blind.errorS()).isEqualTo(-1530); // seen after 25.5 minutes
+        assertThat(informed.errorS()).isEqualTo(-330); // what is left is the doctor being late
+    }
+
+    @Test
     void rollingLearnsFromEarlierDaysOnlyNotFromTheDayBeingScored() {
         List<Row> rows = new ArrayList<>(history());
         rows.addAll(testDay());
@@ -125,9 +141,9 @@ class BacktestTest {
     @Test
     void statsComputeErrorsAndCoverage() {
         List<Observation> obs = List.of(
-                new Observation("X", "JOIN", 600, 500, 700, 660), // -1 min, covered
-                new Observation("X", "JOIN", 600, 500, 700, 900), // -5 min, not covered
-                new Observation("X", "JOIN", 600, 500, 700, 480)); // +2 min, not covered
+                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 660), // -1 min, covered
+                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 900), // -5 min, not covered
+                new Observation("X", "JOIN", at(DAY1, "09:00:00"), 600, 500, 700, 480)); // +2 min, not covered
         WaitReplay.Stats s = WaitReplay.stats(obs);
         assertThat(s.n()).isEqualTo(3);
         assertThat(s.maeMin()).isCloseTo((1 + 5 + 2) / 3.0, org.assertj.core.data.Offset.offset(1e-9));

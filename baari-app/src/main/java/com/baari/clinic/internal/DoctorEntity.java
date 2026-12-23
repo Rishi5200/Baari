@@ -1,12 +1,16 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.DoctorDetails;
 import com.baari.clinic.DoctorView;
+import com.baari.clinic.WorkingHours;
 import com.baari.common.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** A doctor of one clinic. Doctors are deactivated, never deleted: tokens will reference them. */
 @Entity
@@ -26,6 +30,10 @@ public class DoctorEntity extends AssignedIdEntity {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "hours", nullable = false)
+    private WorkingHours hours = WorkingHours.NONE;
+
     protected DoctorEntity() {}
 
     public DoctorEntity(UUID id, UUID clinicId, String name, String roomLabel) {
@@ -40,9 +48,10 @@ public class DoctorEntity extends AssignedIdEntity {
         return clinicId;
     }
 
-    public void update(String name, String roomLabel) {
-        this.name = Objects.requireNonNull(name, "name");
-        this.roomLabel = roomLabel;
+    public void update(DoctorDetails details) {
+        this.name = Objects.requireNonNull(details.name(), "name");
+        this.roomLabel = details.roomLabel();
+        this.hours = Objects.requireNonNull(details.hours(), "hours");
     }
 
     public void setActive(boolean active) {
@@ -50,6 +59,6 @@ public class DoctorEntity extends AssignedIdEntity {
     }
 
     public DoctorView toView() {
-        return new DoctorView(getId(), clinicId, name, roomLabel, active);
+        return new DoctorView(getId(), clinicId, name, roomLabel, active, hours);
     }
 }

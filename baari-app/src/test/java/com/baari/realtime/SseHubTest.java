@@ -60,6 +60,38 @@ class SseHubTest {
     }
 
     @Test
+    void aQueueWhereNothingChangesIsRefreshedOnceAMinute() {
+        AtomicInteger builds = new AtomicInteger();
+        RecordingSink sink = connect(queue, "patient", builds::incrementAndGet);
+
+        for (int i = 1; i < SseHub.QUIET_HEARTBEATS; i++) {
+            hub.heartbeat();
+        }
+        pause(150);
+        assertThat(builds).hasValue(0);
+        hub.heartbeat();
+
+        await().atMost(WAIT).until(() -> sink.sent.size() == 1);
+        assertThat(sink.sent).containsExactly("null:1"); // no sequence number: nothing changed
+    }
+
+    @Test
+    void aChangeStartsTheQuietMinuteAgain() {
+        RecordingSink sink = connect(queue, "patient", () -> "x");
+        hub.heartbeat();
+        hub.heartbeat();
+        hub.queueChanged(queue, 5);
+        await().atMost(WAIT).until(() -> sink.sent.size() == 1);
+
+        for (int i = 1; i < SseHub.QUIET_HEARTBEATS; i++) {
+            hub.heartbeat();
+        }
+
+        pause(150);
+        assertThat(sink.sent).containsExactly("5:\"x\"");
+    }
+
+    @Test
     void aChangeAfterTheFlushStartsANewRound() {
         RecordingSink sink = connect(queue, "patient", () -> "x");
 

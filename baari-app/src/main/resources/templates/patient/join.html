@@ -19,6 +19,8 @@
   <p class="alert" th:if="${queue.status() != null and queue.status().name() == 'PAUSED'}" th:text="#{join.paused}">Paused.</p>
   <p class="alert" th:if="${queue.status() != null and queue.status().name() == 'CLOSED'}" th:text="#{join.closed}">Closed.</p>
 
+  <p th:if="${doctorStartsAt != null}"><strong id="doctor-start" th:text="#{doctor.startsAt(${doctorStartsAt})}">The doctor starts at 9:30 am</strong><br th:if="${canJoin}">
+    <span th:if="${canJoin}" th:text="#{join.early}">You can join now; the wait is counted from then.</span></p>
   <p th:if="${canJoin}"><strong th:text="#{join.waiting}">Waiting now</strong>: <span th:text="${queue.waiting()}">3</span></p>
   <p th:if="${typicalWait != null}"><strong th:text="#{join.wait}">If you join now, expect to wait</strong>:
     <span id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</span></p>

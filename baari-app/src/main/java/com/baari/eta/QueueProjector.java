@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -42,18 +43,21 @@ public final class QueueProjector {
      * One doctor (room) serving this queue today; {@code current} is null when they are free.
      *
      * @param session the doctor's session so far, counting {@code current} if there is one
+     * @param presence whether they can take a patient now; ignored while there is a {@code current}
      */
-    public record Server(UUID doctorId, Consult current, Sessions.SoFar session) {
+    public record Server(UUID doctorId, Consult current, Sessions.SoFar session, DoctorPresence presence) {
         public Server {
             Objects.requireNonNull(session, "session");
+            presence = current == null ? Objects.requireNonNull(presence, "presence") : DoctorPresence.HERE;
         }
 
-        /** A server whose earlier consultations are unknown: the current one (if any) opens the session. */
+        /** A doctor who is here and whose earlier consultations are unknown: the current one (if any) opens the session. */
         public Server(UUID doctorId, Consult current) {
             this(
                     doctorId,
                     current,
-                    current == null ? Sessions.SoFar.NONE : Sessions.SoFar.NONE.next(current.startedAt()));
+                    current == null ? Sessions.SoFar.NONE : Sessions.SoFar.NONE.next(current.startedAt()),
+                    DoctorPresence.HERE);
         }
     }
 
@@ -128,6 +132,26 @@ public final class QueueProjector {
         }
     }
 
+    /**
+     * The doctors who will take patients: without those who are away for the rest of the day. If all
+     * are away they all count as here, because the queue is open and somebody must be working it.
+     */
+    private static List<Server> serving(List<Server> servers) {
+        List<Server> serving = servers.stream()
+                .filter(s -> s.presence().status() != DoctorPresence.Status.AWAY)
+                .toList();
+        return serving.isEmpty() ? servers : serving;
+    }
+
+    /** When the first doctor arrives, if none of them is here yet. */
+    public static Optional<Instant> firstArrival(List<Server> servers) {
+        List<Server> serving = serving(servers);
+        if (serving.stream().anyMatch(s -> s.presence().status() != DoctorPresence.Status.COMING)) {
+            return Optional.empty();
+        }
+        return serving.stream().map(s -> s.presence().from()).min(Comparator.naturalOrder());
+    }
+
     /** Projections for the WAITING tokens, in call order. Empty if no doctor is serving. */
     public static List<Projection> project(Input in, ServiceTimeEstimator estimator, Params params) {
         if (in.servers().isEmpty()) {
@@ -135,7 +159,7 @@ public final class QueueProjector {
         }
         List<TokenView> order = NextTokenPolicy.projectOrder(in.snapshot(), in.policyState(), in.policySettings());
         List<Lane> lanes = new ArrayList<>();
-        for (Server server : in.servers()) {
+        for (Server server : serving(in.servers())) {
             Lane lane = new Lane(server.doctorId(), server.session());
             Consult current = server.current();
             if (current != null) {
@@ -150,6 +174,9 @@ public final class QueueProjector {
                 double elapsed = Math.max(0, secondsBetween(current.startedAt(), in.now()));
                 lane.freeAtS = Math.max(d.meanS() - elapsed, MIN_REMAINING_SHARE * d.meanS());
                 lane.varianceS2 = d.sdS() * d.sdS();
+            } else if (server.presence().status() == DoctorPresence.Status.COMING) {
+                lane.freeAtS =
+                        Math.max(0, secondsBetween(in.now(), server.presence().from()));
             }
             lanes.add(lane);
         }

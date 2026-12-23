@@ -28,6 +28,9 @@
     fill(byId('next'), board.next, function (code) { return Baari.el('li', null, code); });
     byId('waiting').textContent = board.waiting;
 
+    byId('doctor-start').textContent = board.doctorStartsAt ? T.doctorStart.replace('{0}', board.doctorStartsAt) : '';
+    byId('doctor-start').hidden = !board.doctorStartsAt;
+
     const wait = board.typicalWait;
     byId('wait-line').hidden = !wait;
     if (wait) {

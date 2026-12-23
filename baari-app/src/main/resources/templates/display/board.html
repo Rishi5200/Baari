@@ -25,6 +25,8 @@
     </ul>
   </section>
 
+  <p class="waiting" id="doctor-start" th:hidden="${doctorStartsAt == null}"
+     th:text="${doctorStartsAt == null} ? '' : #{doctor.startsAt(${doctorStartsAt})}">The doctor starts at 9:30 am</p>
   <p class="waiting"><span th:text="#{display.waiting}">Waiting</span>: <strong id="waiting" th:text="${board.waiting()}">4</strong></p>
   <p class="waiting" id="wait-line" th:hidden="${typicalWait == null}"><span th:text="#{display.wait}">Wait if you join now</span>:
     <strong id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</strong></p>
@@ -45,6 +47,7 @@
     notOpen: /*[[#{display.notOpen}]]*/ 'Not open yet',
     paused: /*[[#{display.paused}]]*/ 'Paused',
     closed: /*[[#{display.closed}]]*/ 'Closed',
+    doctorStart: /*[[#{doctor.startsAt('{0}')}]]*/ 'The doctor starts at {0}',
     nobody: /*[[#{display.nobody}]]*/ '-',
     waitFew: /*[[#{wait.few}]]*/ 'a few minutes',
     waitRange: /*[[#{wait.range('{0}', '{1}')}]]*/ '{0}–{1} minutes',

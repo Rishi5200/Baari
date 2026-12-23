@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * Where a doctor is within their working session, worked out from when their consultations
- * started (PLAN §8.6 features). The app stores no session timetable, so a session is a run of
- * consultations with no pause longer than {@link #GAP} between two starts: a morning and an evening
+ * started (PLAN §8.6 features). A session here is what the doctor really did, not their
+ * timetable ({@link DoctorPresence} reads that): a run of consultations with no pause longer than {@link #GAP} between two starts: a morning and an evening
  * session are two sessions, a ten-minute tea break is not.
  *
  * <p>Pure, and used by both training and prediction so the two count the same way.

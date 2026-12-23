@@ -26,7 +26,10 @@ import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffAdminService;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.clinic.WorkingHours;
 import com.baari.identity.internal.StaffUserDetails;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -349,6 +352,56 @@ class AdminPagesIT extends AbstractIntegrationTest {
         mvc.perform(get("/admin/doctors").with(as(adminA)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(name)));
+    }
+
+    @Test
+    void theClinicAdminSetsADoctorsWeeklyHoursAndClearsThemAgain() throws Exception {
+        mvc.perform(updateDoctor(doctorA.id())
+                        .with(as(adminA))
+                        .param("hours[0].start1", "09:30")
+                        .param("hours[0].end1", "13:30")
+                        .param("hours[0].start2", "17:00")
+                        .param("hours[0].end2", "20:00")
+                        .param("hours[1].start1", "09:30")
+                        .param("hours[1].end1", "13:30")
+                        .param("hours[6].start1", ""))
+                .andExpect(redirectedUrl("/admin/doctors"));
+
+        assertThat(doctorAdmin.get(adminA, doctorA.id()).hours().sessions())
+                .containsExactly(
+                        new WorkingHours.Session(DayOfWeek.MONDAY, LocalTime.of(9, 30), LocalTime.of(13, 30)),
+                        new WorkingHours.Session(DayOfWeek.MONDAY, LocalTime.of(17, 0), LocalTime.of(20, 0)),
+                        new WorkingHours.Session(DayOfWeek.TUESDAY, LocalTime.of(9, 30), LocalTime.of(13, 30)));
+        mvc.perform(get("/admin/doctors").with(as(adminA)))
+                .andExpect(content().string(containsString("Mon 09:30–13:30, 17:00–20:00")));
+        mvc.perform(get("/admin/doctors/{id}/edit", doctorA.id()).with(as(adminA)))
+                .andExpect(content().string(containsString("value=\"17:00\"")));
+
+        mvc.perform(updateDoctor(doctorA.id()).with(as(adminA)).param("hours[0].start1", ""))
+                .andExpect(redirectedUrl("/admin/doctors"));
+        assertThat(doctorAdmin.get(adminA, doctorA.id()).hours().isEmpty()).isTrue();
+    }
+
+    @Test
+    void hoursThatMakeNoSenseAreShownAgainAndNotSaved() throws Exception {
+        String[][] wrong = {
+            {"13:30", "09:30", "", "", "the end must be after the start"},
+            {"09:30", "", "", "", "enter both a start and an end"},
+            {"09:30", "13:30", "13:00", "20:00", "the two sessions overlap"},
+            {"half nine", "13:30", "", "", "enter times like 09:30"}
+        };
+        for (String[] w : wrong) {
+            mvc.perform(updateDoctor(doctorA.id())
+                            .with(as(adminA))
+                            .param("hours[2].start1", w[0])
+                            .param("hours[2].end1", w[1])
+                            .param("hours[2].start2", w[2])
+                            .param("hours[2].end2", w[3]))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Wednesday: " + w[4])))
+                    .andExpect(content().string(containsString("value=\"" + w[0] + "\"")));
+        }
+        assertThat(doctorAdmin.get(adminA, doctorA.id()).name()).isEqualTo(doctorA.name());
     }
 
     @Test

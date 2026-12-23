@@ -6,6 +6,7 @@ import com.baari.clinic.PublicQueue;
 import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
+import com.baari.clinic.WorkingHours;
 import com.baari.queue.Board;
 import com.baari.queue.DisplayBoard;
 import com.baari.queue.Priority;
@@ -27,15 +28,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -91,7 +96,21 @@ public class EtaService {
 
     /** The raw projection of a queue, with the state it was made from and the estimator used. */
     record Projected(
-            String estimator, QueueLiveState state, Instant at, Map<UUID, QueueProjector.Projection> byToken) {}
+            String estimator,
+            QueueLiveState state,
+            Instant at,
+            Map<UUID, QueueProjector.Projection> byToken,
+            Optional<Arrival> arrival) {}
+
+    /** When the first doctor comes, while none is here (ADR 0020). */
+    record Arrival(Instant at, ZoneId zone) {
+        private static final DateTimeFormatter CLOCK_TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
+
+        /** Clock time in the clinic, e.g. "9:30 am"; read the same way in English and Hindi. */
+        String text() {
+            return CLOCK_TIME.format(at.atZone(zone)).toLowerCase(Locale.ENGLISH);
+        }
+    }
 
     /** A clinic's estimator and range calibration factor, reloaded at most once a minute. */
     private record LoadedEstimator(
@@ -109,24 +128,51 @@ public class EtaService {
     /** The patient's token page with a wait estimate. An unknown code is "not found". */
     public PatientTokenView patientView(String publicCode) {
         PublicTokenView base = queues.publicToken(publicCode);
-        EtaDisplay eta = null;
-        if (base.status() == TokenStatus.WAITING) {
-            TokenLocator where = queues.locate(publicCode);
-            eta = displayFor(where.queueId(), where.tokenId()).orElse(null);
+        if (base.status() != TokenStatus.WAITING) {
+            return new PatientTokenView(base, null, null);
         }
-        return new PatientTokenView(base, eta);
+        TokenLocator where = queues.locate(publicCode);
+        Optional<Projected> projected = projectQueue(where.queueId());
+        return new PatientTokenView(
+                base,
+                projected.flatMap(p -> shownTo(where.tokenId(), p)).orElse(null),
+                projected.flatMap(Projected::arrival).map(Arrival::text).orElse(null));
     }
 
     /** The queue behind a join link, with the wait to expect on joining. Unknown slugs are "not found". */
     public JoinQueueView joinQueueView(String clinicSlug, String queueSlug) {
         PublicQueueView queue = queues.publicQueue(clinicSlug, queueSlug);
-        return new JoinQueueView(queue, typicalWait(queue.queueId()).orElse(null));
+        return new JoinQueueView(queue, typicalWait(queue.queueId()).orElse(null), arrivalText(queue.queueId()));
     }
 
     /** The TV board with the wait to expect on joining. Checks the display key. */
     public DisplayBoardView displayBoard(UUID queueId, String displayKey) {
         DisplayBoard board = queues.displayBoard(queueId, displayKey);
-        return new DisplayBoardView(board, typicalWait(queueId).orElse(null));
+        return new DisplayBoardView(board, typicalWait(queueId).orElse(null), arrivalText(queueId));
+    }
+
+    /** When the first doctor of a queue comes today; empty if one is here, or the day is closed. */
+    public Optional<Instant> doctorArrival(UUID queueId) {
+        return arrival(queueId).map(Arrival::at);
+    }
+
+    private String arrivalText(UUID queueId) {
+        return arrival(queueId).map(Arrival::text).orElse(null);
+    }
+
+    private Optional<Arrival> arrival(UUID queueId) {
+        Optional<Projected> projected = projectQueue(queueId);
+        if (projected.isPresent()) {
+            return projected.get().arrival();
+        }
+        // not opened yet: the timetable alone answers
+        Instant now = clock.instant();
+        return directory.findPublic(queueId).flatMap(queue -> arrival(servers(List.of(), queue, now), queue));
+    }
+
+    private static Optional<Arrival> arrival(List<QueueProjector.Server> servers, PublicQueue queue) {
+        return QueueProjector.firstArrival(servers)
+                .map(at -> new Arrival(at, queue.info().timezone()));
     }
 
     /**
@@ -170,10 +216,11 @@ public class EtaService {
                 tokens);
         PublicQueue queue = directory.findPublic(queueId).orElseThrow();
         ZoneId zone = queue.info().timezone();
-        Optional<EtaDisplay> wait = project(joined, queue, zone, loaded(state.clinicId(), zone, now), now).stream()
-                .filter(p -> p.tokenId().equals(newcomer))
-                .findFirst()
-                .map(p -> EtaDisplay.of(p.rangeMinSeconds(), p.rangeMaxSeconds()));
+        Optional<EtaDisplay> wait =
+                project(input(joined, queue, zone, now), loaded(state.clinicId(), zone, now)).stream()
+                        .filter(p -> p.tokenId().equals(newcomer))
+                        .findFirst()
+                        .map(p -> EtaDisplay.of(p.rangeMinSeconds(), p.rangeMaxSeconds()));
         typicalWaits.put(queueId, new TypicalWait(state.queueDayId(), state.seq(), now, wait));
         return wait;
     }
@@ -235,10 +282,13 @@ public class EtaService {
         LoadedEstimator loaded = loaded(state.clinicId(), zone, now);
 
         Map<UUID, QueueProjector.Projection> byToken = new LinkedHashMap<>();
+        Optional<Arrival> arrival = Optional.empty();
         if (state.status() != QueueDayStatus.CLOSED) {
-            project(state, queue, zone, loaded, now).forEach(p -> byToken.put(p.tokenId(), p));
+            QueueProjector.Input input = input(state, queue, zone, now);
+            project(input, loaded).forEach(p -> byToken.put(p.tokenId(), p));
+            arrival = arrival(input.servers(), queue);
         }
-        Projected fresh = new Projected(loaded.estimator().name(), state, now, byToken);
+        Projected fresh = new Projected(loaded.estimator().name(), state, now, byToken, arrival);
         projections.put(queueId, fresh);
         Map<UUID, Held> queueHeld = held.get(queueId);
         if (queueHeld != null) {
@@ -247,10 +297,9 @@ public class EtaService {
         return Optional.of(fresh);
     }
 
-    private List<QueueProjector.Projection> project(
-            QueueLiveState state, PublicQueue queue, ZoneId zone, LoadedEstimator loaded, Instant now) {
+    private List<QueueProjector.Projection> project(QueueProjector.Input input, LoadedEstimator loaded) {
         return QueueProjector.project(
-                input(state, queue, zone, now),
+                input,
                 loaded.estimator(),
                 new QueueProjector.Params(props.transitionGapSeconds(), props.noShowRate(), loaded.calibration()));
     }
@@ -328,19 +377,30 @@ public class EtaService {
     }
 
     private Optional<EtaDisplay> displayFor(UUID queueId, UUID tokenId) {
-        return projectQueue(queueId).map(p -> p.byToken().get(tokenId)).map(p -> smoothed(queueId, p));
+        return projectQueue(queueId).flatMap(p -> shownTo(tokenId, p));
+    }
+
+    private Optional<EtaDisplay> shownTo(UUID tokenId, Projected projected) {
+        return Optional.ofNullable(projected.byToken().get(tokenId))
+                .map(p -> smoothed(projected.state().queueId(), p, projected.arrival()));
     }
 
     /**
      * Applies hysteresis. The range shown earlier is moved forward by the time that has passed, so
      * it counts down by itself; a new prediction replaces it only if it differs enough (PLAN §8.5).
+     * A range that ends before the doctor can be here is known to be wrong, so it is not held.
      */
-    private EtaDisplay smoothed(UUID queueId, QueueProjector.Projection p) {
+    private EtaDisplay smoothed(UUID queueId, QueueProjector.Projection p, Optional<Arrival> arrival) {
         Instant now = clock.instant();
         EtaSmoother.Shown candidate = new EtaSmoother.Shown(p.rangeMinSeconds(), p.rangeMaxSeconds(), p.position());
+        long earliest =
+                arrival.map(a -> Duration.between(now, a.at()).toSeconds()).orElse(0L);
         EtaSmoother.Shown[] shown = new EtaSmoother.Shown[1];
         held.computeIfAbsent(queueId, id -> new ConcurrentHashMap<>()).compute(p.tokenId(), (id, previous) -> {
             EtaSmoother.Shown aged = previous == null ? null : age(previous, now);
+            if (aged != null && aged.maxSeconds() < earliest) {
+                aged = null;
+            }
             shown[0] = EtaSmoother.smooth(aged, candidate, EtaSmoother.Settings.DEFAULT);
             return shown[0] == aged ? previous : new Held(now, shown[0]);
         });
@@ -354,8 +414,9 @@ public class EtaService {
                 Math.max(0, s.minSeconds() - elapsed), Math.max(0, s.maxSeconds() - elapsed), s.position());
     }
 
-    private static QueueProjector.Input input(QueueLiveState state, PublicQueue queue, ZoneId zone, Instant now) {
-        List<LiveToken> inConsultation = state.tokens().stream()
+    /** The queue's doctors as the projector sees them, from today's tokens and their weekly hours. */
+    private static List<QueueProjector.Server> servers(List<LiveToken> tokens, PublicQueue queue, Instant now) {
+        List<LiveToken> inConsultation = tokens.stream()
                 .filter(t -> t.view().status() == TokenStatus.IN_CONSULTATION)
                 .sorted(Comparator.comparing(
                         LiveToken::consultStartedAt, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -381,23 +442,42 @@ public class EtaService {
                     .toList();
             // the doctor's session so far, from every consultation of theirs that started today (ML features)
             Sessions.SoFar session = Sessions.soFar(
-                    state.tokens().stream()
+                    tokens.stream()
                             .filter(t -> doctorId.equals(t.servedByDoctorId()) && t.consultStartedAt() != null)
                             .map(LiveToken::consultStartedAt)
                             .sorted()
                             .toList(),
                     now);
             if (consults.isEmpty()) {
-                servers.add(new QueueProjector.Server(doctorId, null, session));
+                Instant lastActive = tokens.stream()
+                        .filter(t -> doctorId.equals(t.servedByDoctorId()))
+                        .flatMap(t -> Stream.of(t.calledAt(), t.consultStartedAt()))
+                        .filter(Objects::nonNull)
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
+                WorkingHours hours = queue.doctors().stream()
+                        .filter(d -> d.id().equals(doctorId))
+                        .map(DoctorView::hours)
+                        .findFirst()
+                        .orElse(WorkingHours.NONE);
+                servers.add(new QueueProjector.Server(
+                        doctorId,
+                        null,
+                        session,
+                        DoctorPresence.of(hours, lastActive, now, queue.info().timezone())));
             }
             for (LiveToken t : consults) {
                 servers.add(new QueueProjector.Server(
                         doctorId,
                         new QueueProjector.Consult(t.view().id(), t.visitType(), t.consultStartedAt()),
-                        session));
+                        session,
+                        DoctorPresence.HERE));
             }
         }
+        return servers;
+    }
 
+    private static QueueProjector.Input input(QueueLiveState state, PublicQueue queue, ZoneId zone, Instant now) {
         List<QueueProjector.Called> called = state.tokens().stream()
                 .filter(t -> t.view().status() == TokenStatus.CALLED)
                 .map(t -> new QueueProjector.Called(t.view().id(), t.visitType(), t.calledAt(), t.servedByDoctorId()))
@@ -410,7 +490,7 @@ public class EtaService {
         return new QueueProjector.Input(
                 now,
                 zone,
-                servers,
+                servers(state.tokens(), queue, now),
                 called,
                 new QueueSnapshot(waiting.stream().map(LiveToken::view).toList()),
                 visitTypes,

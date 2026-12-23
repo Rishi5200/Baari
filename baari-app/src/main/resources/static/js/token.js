@@ -38,6 +38,8 @@
     }
     byId('eta').textContent = etaText;
     byId('eta').hidden = !eta;
+    byId('doctor-start').textContent = view.doctorStartsAt ? T.doctorStart.replace('{0}', view.doctorStartsAt) : '';
+    byId('doctor-start').hidden = !view.doctorStartsAt;
     byId('serving').textContent = view.nowServing.length ? view.nowServing.join(', ') : T.nobody;
     byId('closed').hidden = view.queueStatus !== 'CLOSED';
     byId('paused').hidden = view.queueStatus !== 'PAUSED';

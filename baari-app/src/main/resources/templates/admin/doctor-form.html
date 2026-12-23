@@ -17,6 +17,25 @@
       <input type="text" name="roomLabel" th:value="${form.roomLabel()}" maxlength="40">
       <small th:replace="~{layout :: fieldError('roomLabel')}"></small>
     </label>
+    <fieldset class="hours">
+      <legend>Weekly hours (optional)</legend>
+      <p class="small">Patients can join before the doctor arrives; their wait is then counted from the start time.
+        Leave a day empty if the doctor does not come. With no hours at all, waits assume the doctor is there
+        whenever the queue is open.</p>
+      <table>
+        <thead><tr><th>Day</th><th>From</th><th>To</th><th>From</th><th>To</th></tr></thead>
+        <tbody>
+        <tr th:each="day, row : ${form.hours()}" th:with="name=${T(com.baari.web.DoctorForm).dayName(row.index)}">
+          <th scope="row" th:text="${name}">Monday</th>
+          <td><input type="time" th:name="|hours[${row.index}].start1|" th:value="${day.start1()}" th:aria-label="|${name}, first session from|"></td>
+          <td><input type="time" th:name="|hours[${row.index}].end1|" th:value="${day.end1()}" th:aria-label="|${name}, first session to|"></td>
+          <td><input type="time" th:name="|hours[${row.index}].start2|" th:value="${day.start2()}" th:aria-label="|${name}, second session from|"></td>
+          <td><input type="time" th:name="|hours[${row.index}].end2|" th:value="${day.end2()}" th:aria-label="|${name}, second session to|"></td>
+        </tr>
+        </tbody>
+      </table>
+      <small th:replace="~{layout :: fieldError('hours')}"></small>
+    </fieldset>
     <button type="submit">Save</button>
     <a th:href="@{/admin/doctors}">Cancel</a>
   </form>

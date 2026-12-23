@@ -25,6 +25,7 @@ import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.clinic.WorkingHours;
 import com.baari.identity.internal.StaffUserDetails;
 import com.baari.queue.PatientLanguage;
 import com.baari.queue.Priority;
@@ -34,6 +35,10 @@ import com.baari.queue.TokenActionService;
 import com.baari.queue.TokenService;
 import com.baari.queue.VisitType;
 import jakarta.servlet.http.Cookie;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -169,6 +174,33 @@ class LivePagesIT extends AbstractIntegrationTest {
 
         days.pause(receptionist, queueId);
         mvc.perform(get(joinUrl())).andExpect(content().string(not(containsString("If you join now"))));
+    }
+
+    @Test
+    void beforeTheDoctorArrivesEveryPatientPageSaysWhenTheDoctorStarts() throws Exception {
+        // a session that starts in the last minute of every day is always still to come
+        List<WorkingHours.Session> late = Arrays.stream(DayOfWeek.values())
+                .map(d -> new WorkingHours.Session(d, LocalTime.of(23, 59), LocalTime.of(23, 59, 59)))
+                .toList();
+        doctorAdmin.update(
+                admin, doctor.doctorId(), new DoctorDetails("Dr. Rajesh Sharma", "Room 2", new WorkingHours(late)));
+        String english = "The doctor starts at 11:59 pm";
+        String canJoin = "Your wait is counted from then";
+        mvc.perform(get(joinUrl()))
+                .andExpect(content().string(containsString("not open yet")))
+                .andExpect(content().string(containsString(english)))
+                .andExpect(content().string(not(containsString(canJoin))));
+
+        days.open(receptionist, queueId);
+        mvc.perform(get(joinUrl()))
+                .andExpect(content().string(containsString(english)))
+                .andExpect(content().string(containsString(canJoin)));
+        mvc.perform(get(joinUrl() + "?lang=hi"))
+                .andExpect(content().string(containsString("डॉक्टर 11:59 pm से देखेंगे")));
+        mvc.perform(get(joinRedirect("Asha", "", UUID.randomUUID())))
+                .andExpect(content().string(containsString(english)));
+        mvc.perform(get("/display/" + queueId + "?key=" + displayKey))
+                .andExpect(content().string(containsString(english)));
     }
 
     @Test

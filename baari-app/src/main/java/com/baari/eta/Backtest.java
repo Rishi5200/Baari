@@ -1,5 +1,6 @@
 package com.baari.eta;
 
+import com.baari.clinic.WorkingHours;
 import com.baari.queue.HistoricalToken;
 import com.baari.queue.NextTokenPolicy;
 import com.baari.queue.Priority;
@@ -9,8 +10,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayDeque;
@@ -32,7 +35,7 @@ import java.util.stream.Collectors;
  * so a number in the report can be reproduced from the CSV.
  *
  * <pre>java -cp baari-app/target/classes:&lt;dependencies&gt; com.baari.eta.Backtest --tokens build/sim/tokens.csv
- *     --out docs/eta-evaluation.md [--test-days 14] [--default-minutes 6]</pre>
+ *     --out docs/eta-evaluation.md [--test-days 14] [--default-minutes 6] [--sessions 09:30-13:30,17:00-20:00]</pre>
  *
  * <p>The newest {@code test-days} days are scored. Rolling on a day only sees consultations from
  * earlier days; the ML candidates are trained once on every day before the test window. Days are
@@ -92,7 +95,14 @@ public final class Backtest {
         }
     }
 
-    record Settings(int testDays, int defaultServiceSeconds, int minSamples, int transitionGapSeconds, ZoneId zone) {}
+    /** @param hours the hours every doctor keeps each day; none if the backtest should not know them */
+    record Settings(
+            int testDays,
+            int defaultServiceSeconds,
+            int minSamples,
+            int transitionGapSeconds,
+            ZoneId zone,
+            WorkingHours hours) {}
 
     /**
      * @param serviceMetrics consultation-length error on the test days, by estimator
@@ -125,7 +135,8 @@ public final class Backtest {
                 Integer.parseInt(opts.getOrDefault("default-minutes", "6")) * 60,
                 20,
                 30,
-                ZoneId.of(opts.getOrDefault("zone", "Asia/Kolkata")));
+                ZoneId.of(opts.getOrDefault("zone", "Asia/Kolkata")),
+                everyDay(opts.getOrDefault("sessions", "")));
         List<Row> rows = readRows(Files.readAllLines(tokens, StandardCharsets.UTF_8));
         Result result = run(rows, settings);
         Files.createDirectories(out.toAbsolutePath().getParent());
@@ -152,7 +163,14 @@ public final class Backtest {
         List<HistoricalToken> history = rows.stream().map(Row::toHistorical).toList();
         Map<LocalDate, List<HistoricalToken>> byDay =
                 history.stream().collect(Collectors.groupingBy(HistoricalToken::serviceDate));
-        WaitReplay.Settings replay = new WaitReplay.Settings(settings.zone(), settings.transitionGapSeconds(), POLICY);
+        WaitReplay.Settings replay = new WaitReplay.Settings(
+                settings.zone(),
+                settings.transitionGapSeconds(),
+                POLICY,
+                history.stream()
+                        .map(HistoricalToken::doctorId)
+                        .distinct()
+                        .collect(Collectors.toMap(d -> d, d -> settings.hours())));
         ServiceTimeEstimator fallback = new DefaultEstimator(settings.defaultServiceSeconds());
 
         // ML: trained once on everything before the test window, scored on the test window
@@ -214,6 +232,18 @@ public final class Backtest {
             factor = RangeCalibration.adjust(factor, covered, recent.size());
         }
         return new Result(train, test, scored, serviceMetrics, factorAtTestStart, factor);
+    }
+
+    /** The same sessions on every weekday, from text like {@code 09:30-13:30,17:00-20:00}. */
+    static WorkingHours everyDay(String sessions) {
+        List<WorkingHours.Session> week = new ArrayList<>();
+        for (String session : sessions.isBlank() ? new String[0] : sessions.split(",")) {
+            String[] ends = session.trim().split("-");
+            for (DayOfWeek day : DayOfWeek.values()) {
+                week.add(new WorkingHours.Session(day, LocalTime.parse(ends[0]), LocalTime.parse(ends[1])));
+            }
+        }
+        return new WorkingHours(week);
     }
 
     private static UUID doctorId(String name) {
@@ -299,6 +329,11 @@ public final class Backtest {
                         + "length; ranges from the spread of their training errors, no calibration.%n",
                 ML_LINEAR,
                 ML_TREE));
+        if (!settings.hours().isEmpty()) {
+            md.append(
+                    "- The doctors' hours are known (ADR 0020): a wait before a session is counted from its start time. "
+                            + "How late a doctor really starts is not modelled.\n");
+        }
         md.append(
                 "- Error = predicted minus actual, in minutes. Bias above 0 means the estimate was too long. Coverage = share of actual waits inside the shown range (the target is 60 to 70%).\n\n");
 
@@ -329,6 +364,21 @@ public final class Backtest {
                         .filter(o -> o.trigger().equals(trigger))
                         .toList();
                 row(md, trigger + " / " + variant, WaitReplay.stats(subset));
+            }
+        }
+
+        if (!settings.hours().isEmpty()) {
+            md.append("\n## Joining before the doctor's start time, and after it\n\n");
+            header(md, "JOIN / variant");
+            for (String variant : VARIANTS) {
+                Map<Boolean, List<WaitReplay.Observation>> early = byVariant.getOrDefault(variant, List.of()).stream()
+                        .filter(o -> o.trigger().equals("JOIN"))
+                        .collect(Collectors.partitioningBy(
+                                o -> DoctorPresence.of(settings.hours(), null, o.at(), settings.zone())
+                                                .status()
+                                        == DoctorPresence.Status.COMING));
+                row(md, "before the start time / " + variant, WaitReplay.stats(early.get(true)));
+                row(md, "after it / " + variant, WaitReplay.stats(early.get(false)));
             }
         }
 
@@ -366,12 +416,9 @@ public final class Backtest {
                 100 * r.coverage(),
                 100 * c.coverage()));
         md.append(
-                "\nAll variants lean short (negative bias, worst at JOIN). Late session starts and patients who join "
-                        + "before the doctor arrives are not modelled, because the app stores no session timetable (ADR 0012). "
-                        + "A better consultation-length model cannot fix that part of the error, which is why its gain on the "
-                        + "wait is smaller than its gain on the consultation length. On the consultation length itself the models "
-                        + "are close to Rolling too: most of the remaining error is random spread that no feature explains (the "
-                        + "simulator draws each length from a lognormal around the doctor's median), so there is little left to learn.\n");
+                "\nOn the consultation length itself the models are close to Rolling: most of the remaining error is random "
+                        + "spread that no feature explains (the simulator draws each length from a lognormal around the doctor's "
+                        + "median), so there is little left to learn.\n");
         return md.toString();
     }
 

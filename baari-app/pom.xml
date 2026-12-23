@@ -186,6 +186,8 @@
                     <include>com.baari.queue.NextTokenPolicy*</include>
                     <!-- the pure ETA algorithms (PLAN §8); the Spring parts of eta are covered by EtaIT -->
                     <include>com.baari.eta.QueueProjector*</include>
+                    <include>com.baari.eta.DoctorPresence*</include>
+                    <include>com.baari.clinic.WorkingHours*</include>
                     <include>com.baari.eta.EtaSmoother*</include>
                     <include>com.baari.eta.EtaDisplay*</include>
                     <include>com.baari.eta.RollingStatsEstimator*</include>

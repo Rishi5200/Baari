@@ -18,7 +18,7 @@ Phase 9 — Deploy & README: everything that can be done without a server is bui
 - [x] `eta_prediction.actual_wait_s` filled correctly: `EtaIT.theActualWaitIsFilledInWhenTheConsultationStarts` (join, 12 minutes, call, start: 720 s) and `EtaIT.aPredictionThatWasRightCountsAsInRange`. This is not the `JourneysIT` J1 test itself; it is a dedicated test of the same flow.
 
 Phase 4 notes and known gaps (all in ADR 0010):
-- Not modelled yet: session start and late start, a learned transition gap (fixed 30 s), a learned no-show rate (fixed 0), the nightly calibration factor (fixed 1.0). Phase 6 backtesting decides which to add.
+- Not modelled yet: late start (session start: built 2026-12-24, ADR 0020), a learned transition gap (fixed 30 s), a learned no-show rate (fixed 0), the nightly calibration factor (fixed 1.0). Phase 6 backtesting decides which to add.
 - Smoothing state is in memory per instance (a patient moving between instances may briefly see a fresh range).
 - The plain REST `GET /api/public/tokens/{code}` has no ETA; only the page and the stream do.
 - The typical wait on the join page and the TV was built later (2026-12-23).
@@ -125,7 +125,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Range calibration (PLAN 8.5, ADR 0012): pure `RangeCalibration` (+0.1 or -0.1 per night toward 60 to 70%, within 1.0 to 2.5, needs 50 scored predictions), `CalibrationStore` nightly job (02:45 UTC, last 14 days of `eta_prediction`, one step per clinic per day even with several instances), table `eta_calibration` (V6), used by `EtaService`. Backtest variant ROLLING+CALIBRATION: coverage 66%, mean error unchanged. No-show allowance tried and rejected (made the error worse). `RangeCalibrationTest` (7), 4 new EtaIT tests.
 - [x] History import: `sim/import-history.sql` (plain SQL) + `sim/import-history.psql` (`\copy` wrapper), `ImportHistoryIT` (4). Demo doctors renamed in `sim/demo-clinic.json` to match the dev seed. Imported into the local dev database: 118 days, 7,070 tokens for `sharma-clinic` (2 days already existed and were skipped; a rerun loads nothing).
 - [ ] Optional `drive` command (accelerated live day against a running app). Not built; useful for the README GIF in Phase 9.
-- Known gap (ADR 0012): estimates lean short, mostly at JOIN, because late session starts and joins before the doctor arrives are not modelled; the app has no session timetable. Product decision needed before Phase 7 compares the ML model.
+- Known gap (ADR 0012): estimates lean short, mostly at JOIN. Joins before the doctor arrives are handled since 2026-12-24 (doctors' hours, ADR 0020); late session starts are still not modelled.
 
 ## Phase 7 (2026-11-21, ADR 0013)
 - [x] Tribuo 4.3.2 (regression SGD and tree) works with Boot's protobuf 4.x: trained, serialized, reloaded.
@@ -169,11 +169,13 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Scannable QR codes (ADR 0017; ZXing approved by the user 2026-11-22): `com.google.zxing:core` 3.5.4 only. Pure `common.QrCode` (error correction M, 4-module quiet zone, 1 to 512 characters, SVG with no inline styles); the poster inlines the SVG; the TV shows `<img>` from `/api/display/queues/{id}/join-qr.svg?key=` (rotating queues only, `no-store`) and `display.js` swaps it when the window number changes. `QrCodeTest` (12, decodes with ZXing's reader), `QrImagesIT` (4, poster and TV, including a window change). Browser check on the dev app (port 8081): screenshots of the poster and of the TV before and after a rotation decode to exactly the printed link; no console errors under the CSP.
 - [x] Change your own password, any role including the platform admin (ADR 0016 updated): `/account/password` linked in the top bar, `OwnPasswordService` in `clinic` (current password, 8 to 72 characters, always the caller's own account). A wrong current password publishes `OwnPasswordCheckFailed`; `identity` counts it as a failed login, and the fifth locks the login and ends all of the user's sessions. After a change, `StaffPasswordChanged` (after commit) ends the user's other sessions; Spring Session now uses the indexed Redis repository to find them. English and Hindi texts. `OwnPasswordServiceIT` (7), `AccountPagesIT` (8, real logins, CSRF, two sessions). Browser check on the dev app: wrong current password shows the form error; a change logged out a second (curl) session while the browser stayed in; password changed back. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests.
 
+- [x] Doctors' weekly hours (2026-12-24, ADR 0020; the user decided that patients may join before the doctor arrives and wait from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
+
 ## Next
 1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.
 2. Phase 10 — pilot.
 3. After all phases (user's instruction): Telegram channel, phone check, tag `phase-5`.
-4. Session timetable (product decision): would remove the short bias at JOIN (ADR 0012).
+4. Accuracy: the demo's analytics page showed 42% of patients starting within the first range they were shown (goal 60 to 70%); not investigated. Learning each doctor's usual late start is one candidate (ADR 0020).
 
 ## Open questions for the user
 None. The four earlier questions were decided on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; they can still be changed. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.
