@@ -26,12 +26,14 @@ import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.identity.internal.StaffUserDetails;
+import com.baari.queue.PatientLanguage;
 import com.baari.queue.Priority;
 import com.baari.queue.QueueDayService;
 import com.baari.queue.QueueQueryService;
 import com.baari.queue.TokenActionService;
 import com.baari.queue.TokenService;
 import com.baari.queue.VisitType;
+import jakarta.servlet.http.Cookie;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -460,6 +462,25 @@ class LivePagesIT extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("Room 2")))
                 .andExpect(content().string(containsString("A-002")))
                 .andExpect(content().string(not(containsString("Hidden"))));
+    }
+
+    @Test
+    void theLanguageOfTheJoinPageIsKeptForTheAlerts() throws Exception {
+        days.open(receptionist, queueId);
+        String hindi = mvc.perform(joinRequest("Asha", "", UUID.randomUUID()).cookie(new Cookie("baari-lang", "hi")))
+                .andExpect(status().is3xxRedirection())
+                .andReturn()
+                .getResponse()
+                .getRedirectedUrl();
+        String standard = joinRedirect("Ravi", "", UUID.randomUUID());
+
+        assertThat(languageOf(hindi)).isEqualTo(PatientLanguage.HI);
+        assertThat(languageOf(standard)).isEqualTo(PatientLanguage.EN);
+    }
+
+    private PatientLanguage languageOf(String tokenUrl) {
+        UUID tokenId = queries.locate(tokenUrl.substring("/t/".length())).tokenId();
+        return queries.alertView(tokenId).orElseThrow().language();
     }
 
     @Test

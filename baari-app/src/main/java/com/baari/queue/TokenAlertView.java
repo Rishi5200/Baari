@@ -7,5 +7,12 @@ import java.util.UUID;
  * in. No name, phone number or public code.
  *
  * @param displayCode the code the patient knows, for example {@code A-017}
+ * @param language the language the patient joined in
  */
-public record TokenAlertView(UUID tokenId, UUID queueId, UUID queueDayId, String displayCode, TokenStatus status) {}
+public record TokenAlertView(
+        UUID tokenId,
+        UUID queueId,
+        UUID queueDayId,
+        String displayCode,
+        TokenStatus status,
+        PatientLanguage language) {}

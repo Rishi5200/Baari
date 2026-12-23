@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.baari.clinic.StaffPrincipal;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -41,6 +42,19 @@ class JourneysIT extends QueueApiTestSupport {
 
     private void tokenAction(String tokenId, String action) throws Exception {
         staffPost(doctor1, "/api/staff/tokens/" + tokenId + "/" + action).andExpect(status().isOk());
+    }
+
+    @Test
+    void aClientMayNameTheLanguageForAlertsButOnlyOneWeHave() throws Exception {
+        openDay(single);
+        String url = "/api/public/queues/" + single + "/tokens";
+        Map<String, Object> body = new HashMap<>(joinBody("Asha", UUID.randomUUID()));
+        body.put("language", "HI");
+        publicPost(url, body).andExpect(status().isCreated());
+
+        body.put("idempotencyKey", UUID.randomUUID().toString());
+        body.put("language", "FR");
+        publicPost(url, body).andExpect(status().isBadRequest());
     }
 
     /** J1: a patient scans, joins, watches the line move, is called and served. */

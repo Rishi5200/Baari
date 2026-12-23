@@ -5,6 +5,7 @@ import com.baari.common.crypto.EncryptedStringConverter;
 import com.baari.queue.ActorType;
 import com.baari.queue.GraceNotElapsedException;
 import com.baari.queue.IllegalTransitionException;
+import com.baari.queue.PatientLanguage;
 import com.baari.queue.Priority;
 import com.baari.queue.TokenFlag;
 import com.baari.queue.TokenSource;
@@ -102,6 +103,10 @@ public class TokenEntity extends AssignedIdEntity {
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "language", nullable = false, updatable = false)
+    private PatientLanguage language;
+
     @Column(name = "joined_at", nullable = false, updatable = false)
     private Instant joinedAt;
 
@@ -162,6 +167,7 @@ public class TokenEntity extends AssignedIdEntity {
             TokenSource source,
             String consentVersion,
             UUID idempotencyKey,
+            PatientLanguage language,
             Instant joinedAt) {
         TokenEntity token = new TokenEntity(id);
         token.queueDayId = Objects.requireNonNull(queueDayId, "queueDayId");
@@ -180,6 +186,7 @@ public class TokenEntity extends AssignedIdEntity {
         token.source = Objects.requireNonNull(source, "source");
         token.consentVersion = consentVersion;
         token.idempotencyKey = idempotencyKey;
+        token.language = Objects.requireNonNull(language, "language");
         token.joinedAt = Objects.requireNonNull(joinedAt, "joinedAt");
         return token;
     }
@@ -206,6 +213,10 @@ public class TokenEntity extends AssignedIdEntity {
 
     public VisitType getVisitType() {
         return visitType;
+    }
+
+    public PatientLanguage getLanguage() {
+        return language;
     }
 
     public TokenSource getSource() {

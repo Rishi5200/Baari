@@ -7,6 +7,7 @@ import com.baari.eta.JoinQueueView;
 import com.baari.eta.PatientTokenView;
 import com.baari.queue.IssuedToken;
 import com.baari.queue.JoinRequest;
+import com.baari.queue.PatientLanguage;
 import com.baari.queue.PublicQueueView;
 import com.baari.queue.QueueDayStatus;
 import com.baari.queue.QueueQueryService;
@@ -15,6 +16,7 @@ import com.baari.queue.TokenService;
 import com.baari.queue.VisitType;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -79,6 +81,7 @@ class PatientPages {
             @RequestParam(defaultValue = "NEW") VisitType visitType,
             @RequestParam(required = false) String consent,
             @RequestParam UUID idempotencyKey,
+            Locale locale,
             @RequestParam(defaultValue = "") String website,
             @RequestParam(required = false) Long startedAt,
             @RequestParam(name = "t", required = false) Long qrWindow,
@@ -106,7 +109,8 @@ class PatientPages {
                             CONSENT_VERSION,
                             idempotencyKey,
                             qrWindow,
-                            qrSignature));
+                            qrSignature,
+                            PatientLanguage.of(locale)));
             return "redirect:/t/" + issued.publicCode();
         } catch (DomainException e) {
             // Paused, closed, full, already in the queue, bad phone number: tell the patient on the form.

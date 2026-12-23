@@ -102,6 +102,7 @@ public class TokenService {
                 TokenSource.QR,
                 request.consentVersion(),
                 request.idempotencyKey(),
+                request.language(),
                 qrCodeValid(info, request));
         return issue(info, token, ActorType.PATIENT, null);
     }
@@ -137,6 +138,7 @@ public class TokenService {
                 TokenSource.RECEPTION,
                 null,
                 request.idempotencyKey(),
+                PatientLanguage.EN,
                 true);
         return issue(info, token, ActorType.STAFF, caller.userId());
     }
@@ -218,6 +220,7 @@ public class TokenService {
                 request.source(),
                 request.consentVersion(),
                 request.idempotencyKey(),
+                request.language(),
                 now);
         // Flush now: the token_event row below is written with plain SQL and references the token.
         tokens.saveAndFlush(token);
@@ -300,5 +303,6 @@ public class TokenService {
             TokenSource source,
             String consentVersion,
             UUID idempotencyKey,
+            PatientLanguage language,
             boolean qrCodeValid) {}
 }

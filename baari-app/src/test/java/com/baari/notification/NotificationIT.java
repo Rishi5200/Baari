@@ -18,6 +18,8 @@ import com.baari.clinic.StaffRole;
 import com.baari.events.EventHeaders;
 import com.baari.events.EventTopics;
 import com.baari.queue.IssuedToken;
+import com.baari.queue.JoinRequest;
+import com.baari.queue.PatientLanguage;
 import com.baari.queue.Priority;
 import com.baari.queue.QueueDayService;
 import com.baari.queue.TokenActionService;
@@ -350,6 +352,30 @@ class NotificationIT extends AbstractIntegrationTest {
         dispatchAll();
 
         assertThat(channel.sentTo(waiting.tokenId())).anyMatch(t -> t.contains("queue has closed"));
+    }
+
+    @Test
+    void aPatientWhoJoinedInHindiGetsEveryAlertInHindi() {
+        IssuedToken token = tokens.join(
+                queue,
+                new JoinRequest("Asha", null, VisitType.NEW, "v1", UUID.randomUUID(), null, null, PatientLanguage.HI));
+        IssuedToken english = walkIn();
+        awaitPlanned(token.tokenId(), "NEAR_TURN");
+        awaitPlanned(english.tokenId(), "NEAR_TURN");
+        dispatchAll();
+        assertThat(channel.sentTo(token.tokenId()))
+                .singleElement()
+                .satisfies(text -> assertThat(text)
+                        .contains(token.displayCode(), "कृपया क्लिनिक लौट आएँ", "कुछ ही मिनट")
+                        .doesNotContain("Please"));
+        assertThat(channel.sentTo(english.tokenId()))
+                .singleElement()
+                .satisfies(text -> assertThat(text).contains("Please return to the clinic"));
+
+        actions.callNext(doctor, queue, null);
+        awaitPlanned(token.tokenId(), "CALLED");
+        dispatchAll();
+        assertThat(channel.sentTo(token.tokenId())).anyMatch(t -> t.contains("आपकी बारी आ गई है"));
     }
 
     private void makeDueNow(UUID tokenId) {

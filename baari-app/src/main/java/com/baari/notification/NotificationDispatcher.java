@@ -126,7 +126,10 @@ class NotificationDispatcher {
             return;
         }
         try {
-            channel.get().send(n.tokenId(), text(kind, view.get(), Locale.ENGLISH));
+            channel.get()
+                    .send(
+                            n.tokenId(),
+                            text(kind, view.get(), view.get().language().locale()));
             finish(n.id(), "SENT", n.attempts() + 1, null);
             count(kind, n.channel(), "sent");
         } catch (RuntimeException e) {

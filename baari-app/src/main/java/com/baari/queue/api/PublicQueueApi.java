@@ -2,6 +2,7 @@ package com.baari.queue.api;
 
 import com.baari.queue.IssuedToken;
 import com.baari.queue.JoinRequest;
+import com.baari.queue.PatientLanguage;
 import com.baari.queue.Priority;
 import com.baari.queue.PublicTokenView;
 import com.baari.queue.QueueQueryService;
@@ -58,7 +59,8 @@ class PublicQueueApi {
                         body.consentVersion(),
                         key,
                         body.qrWindow(),
-                        body.qrSig()));
+                        body.qrSig(),
+                        body.language()));
         return ResponseEntity.status(issued.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(JoinResponse.of(issued));
     }
@@ -74,7 +76,7 @@ class PublicQueueApi {
         return queries.publicToken(publicCode);
     }
 
-    /** The join form. {@code qrWindow}/{@code qrSig} come from the TV's link for rotating QR queues. */
+    /** The join form. {@code qrWindow}/{@code qrSig} come from the TV's link for rotating QR queues; {@code language} is optional. */
     record JoinBody(
             String name,
             String phone,
@@ -82,7 +84,8 @@ class PublicQueueApi {
             String consentVersion,
             Long qrWindow,
             String qrSig,
-            UUID idempotencyKey) {
+            UUID idempotencyKey,
+            PatientLanguage language) {
 
         @Override
         public String toString() {

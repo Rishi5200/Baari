@@ -157,7 +157,8 @@ public class QueueQueryService {
                                         day.getQueueId(),
                                         day.getId(),
                                         new DisplayCode(info.queue().displayCodePrefix(), token.getNumber()).toString(),
-                                        token.getStatus()))));
+                                        token.getStatus(),
+                                        token.getLanguage()))));
     }
 
     /**

@@ -106,7 +106,7 @@ class RotatingQrAndRetentionIT extends AbstractIntegrationTest {
     }
 
     private JoinRequest join(String name, String phone, Long window, String signature) {
-        return new JoinRequest(name, phone, VisitType.NEW, "v1", UUID.randomUUID(), window, signature);
+        return new JoinRequest(name, phone, VisitType.NEW, "v1", UUID.randomUUID(), window, signature, null);
     }
 
     private long currentWindow() {
@@ -147,10 +147,12 @@ class RotatingQrAndRetentionIT extends AbstractIntegrationTest {
     void aRetryOfAnAcceptedJoinStillWorksAfterTheCodeChanged() {
         long now = currentWindow();
         UUID key = UUID.randomUUID();
-        IssuedToken first = tokens.join(rotating, new JoinRequest("A", null, VisitType.NEW, "v1", key, now, sig(now)));
+        IssuedToken first =
+                tokens.join(rotating, new JoinRequest("A", null, VisitType.NEW, "v1", key, now, sig(now), null));
 
         CLOCK.advance(Duration.ofMinutes(5)); // the code the patient scanned is long gone
-        IssuedToken retry = tokens.join(rotating, new JoinRequest("A", null, VisitType.NEW, "v1", key, now, sig(now)));
+        IssuedToken retry =
+                tokens.join(rotating, new JoinRequest("A", null, VisitType.NEW, "v1", key, now, sig(now), null));
 
         assertThat(retry.tokenId()).isEqualTo(first.tokenId());
         assertThat(retry.created()).isFalse();
