@@ -253,6 +253,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
   - ADRs written: 0003 (counter row), 0004 (call-next row lock), 0005 (transactional outbox).
 
 ## Session log
+- 2026-12-23 (docs) — The command list now lives in `docs/COMMANDS.md`, linked from the README. No code changes. Next: the public deploy.
 - 2026-12-23 (Wi-Fi demo) — `ops/lan.env` lets phones on the same Wi-Fi join the local production stack (README). Fixed: the demo driver crashed on every tick when today's day was not open yet (`"day": null`), so a fresh stack never moved; regression test added. Fixed: the big token code wrapped over two lines on the "It is your turn" screen and the TV. Checked in the browser: join on the Wi-Fi address, live estimate, staff call, TV, poster QR link. Confirmed by the user on a real phone over Wi-Fi: join, token page, green "It is your turn" screen after a staff call. 309 unit, 267 integration, 24 simulator tests green. Next: the public deploy.
 - 2026-12-23 — Status check, no code changes. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests, coverage rule met. On the `GuestRyzen` Windows account Java needs `-Djdk.net.unixdomain.tmpdir` pointing outside `AppData` (now saved in the user's `JAVA_TOOL_OPTIONS`). Next is unchanged.
 - 2026-11-20 (Phase 5, in progress) — Outbox relay, dedup, DLT, notification planner and dispatcher, actuals consumer, ADR 0011, `OutboxRelayIT` (4) and `NotificationIT` (6). Telegram waits for the user's bot. Next: full verify, then Telegram.
