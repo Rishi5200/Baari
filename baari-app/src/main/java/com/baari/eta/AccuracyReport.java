@@ -59,7 +59,7 @@ public class AccuracyReport {
             Double baselineWaitMaeMinutes) {}
 
     /**
-     * @param noShowRate share of called patients who did not come, over the same days
+     * @param noShowRate patients who did not come when called, as a share of those who came or should have
      */
     public record View(
             List<EstimatorAccuracy> estimators, double calibrationFactor, double noShowRate, List<ModelRow> models) {}
@@ -85,10 +85,16 @@ public class AccuracyReport {
                 .query((rs, n) -> new EstimatorAccuracy(
                         rs.getString("estimator"), rs.getInt("n"), rs.getDouble("mae_min"), rs.getDouble("coverage")))
                 .list();
+        // Closing the day turns NO_SHOW into EXPIRED, so past no-shows are found through the event log.
         double noShowRate = jdbc.sql("""
-                        SELECT coalesce(avg(CASE WHEN status = 'NO_SHOW' THEN 1.0 ELSE 0.0 END), 0)
-                          FROM token
-                         WHERE clinic_id = :clinicId AND called_at >= :since
+                        SELECT coalesce(avg(CASE WHEN no_show THEN 1.0 ELSE 0.0 END), 0)
+                          FROM (SELECT t.consult_started_at IS NOT NULL AS seen,
+                                       (t.status = 'NO_SHOW' OR (t.status = 'EXPIRED' AND EXISTS (
+                                          SELECT 1 FROM token_event e
+                                           WHERE e.token_id = t.id AND e.type = 'NO_SHOW'))) AS no_show
+                                  FROM token t
+                                 WHERE t.clinic_id = :clinicId AND t.joined_at >= :since) visit
+                         WHERE seen OR no_show
                         """)
                 .param("clinicId", clinicId)
                 .param("since", since)

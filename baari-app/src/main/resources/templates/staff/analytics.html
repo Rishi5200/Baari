@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Analytics')}"></head>
+<body>
+<header th:replace="~{layout :: topbar}"></header>
+<main class="wide">
+  <h1>Analytics</h1>
+  <th:block th:replace="~{layout :: flash}"></th:block>
+
+  <form method="get" th:action="@{/staff/analytics}" class="range">
+    <label>From <input type="date" name="from" th:value="${report.from()}" required></label>
+    <label>To <input type="date" name="to" th:value="${report.to()}" required></label>
+    <button type="submit">Show</button>
+  </form>
+
+  <p th:if="${#lists.isEmpty(report.days())}" class="muted">No queue was open on these days.</p>
+
+  <th:block th:unless="${#lists.isEmpty(report.days())}" th:with="t=${report.total()}">
+    <dl class="tiles">
+      <div><dt>Patients served</dt><dd th:text="${t.served()}">412</dd></div>
+      <div><dt>Median wait</dt><dd th:text="${t.medianWaitMinutes() == null ? '–' : #numbers.formatDecimal(t.medianWaitMinutes(), 1, 0) + ' min'}">24 min</dd></div>
+      <div><dt>90% waited at most</dt><dd th:text="${t.p90WaitMinutes() == null ? '–' : #numbers.formatDecimal(t.p90WaitMinutes(), 1, 0) + ' min'}">51 min</dd></div>
+      <div><dt>No-shows</dt><dd th:text="${t.noShowRate() == null ? '–' : #numbers.formatDecimal(t.noShowRate() * 100, 1, 0) + '%'}">6%</dd></div>
+    </dl>
+
+    <h2>Busiest hours</h2>
+    <p th:if="${#lists.isEmpty(busyHours.hours())}" class="muted">Nobody joined on these days.</p>
+    <th:block th:unless="${#lists.isEmpty(busyHours.hours())}">
+      <p class="muted">How many patients joined in each hour, all the chosen days together. Darker means busier.</p>
+      <div class="scroll">
+        <table class="heat">
+          <thead>
+          <tr><th scope="col">Day</th><th scope="col" th:each="h : ${busyHours.hours()}" th:text="${#numbers.formatInteger(h, 2)} + ':00'">09:00</th></tr>
+          </thead>
+          <tbody>
+          <tr th:each="row : ${busyHours.rows()}">
+            <th scope="row" th:text="${row.weekday()}">Mon</th>
+            <td th:each="c : ${row.cells()}" th:class="'heat-' + ${c.level()}"
+                th:title="${row.weekday()} + ' ' + ${#numbers.formatInteger(c.hour(), 2)} + ':00 · ' + ${c.patients()} + ' joined'"
+                th:text="${c.patients() == 0 ? '' : c.patients()}">12</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </th:block>
+
+    <h2>Day by day</h2>
+    <div class="scroll">
+      <table class="figures">
+        <thead>
+        <tr><th>Day</th><th>Joined</th><th>Served</th><th>Median wait</th><th>90% waited at most</th>
+          <th>No-shows</th><th>Estimate off by</th><th>Inside the estimate</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="d : ${report.days()}" th:with="f=${d.figures()}">
+          <td th:text="${#temporals.format(d.date(), 'EEE d MMM yyyy')}">Mon 16 Nov 2026</td>
+          <td th:text="${f.joined()}">64</td>
+          <td th:text="${f.served()}">58</td>
+          <td th:text="${f.medianWaitMinutes() == null ? '–' : #numbers.formatDecimal(f.medianWaitMinutes(), 1, 0) + ' min'}">24 min</td>
+          <td th:text="${f.p90WaitMinutes() == null ? '–' : #numbers.formatDecimal(f.p90WaitMinutes(), 1, 0) + ' min'}">51 min</td>
+          <td th:text="${f.noShowRate() == null ? '–' : #numbers.formatDecimal(f.noShowRate() * 100, 1, 0) + '%'}">6%</td>
+          <td th:text="${f.etaErrorMinutes() == null ? '–' : #numbers.formatDecimal(f.etaErrorMinutes(), 1, 1) + ' min'}">7.4 min</td>
+          <td th:text="${f.etaInRange() == null ? '–' : #numbers.formatDecimal(f.etaInRange() * 100, 1, 0) + '%'}">66%</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Waits run from joining to going in to the doctor. The last two columns compare the wait
+      estimated when the patient joined with the real one. More on the <a th:href="@{/admin/accuracy}">accuracy page</a>.</p>
+  </th:block>
+</main>
+</body>
+</html>
