@@ -49,9 +49,8 @@ Kafka delivers at least once.
    `baari.notifications.log-enabled`) and an `SmsChannel` stub that reaches nobody (Indian SMS
    providers need DLT template registration). The Telegram channel is built later (its bot token
    comes from the project owner).
-8. **Language.** English and Hindi texts exist (`notify.*`), but a token stores no language, so
-   every message goes out in English for now. Choosing a language belongs with the Telegram link or
-   the join form; left open on purpose.
+8. **Language.** The token stores the language of the page the patient joined on (`token.language`,
+   added 2026-12-23), and every message uses it. Walk-ins added by reception get English.
 9. **Test setup.** The relay test pauses the real Kafka container while rows are written, then
    resumes it; the dispatcher's schedule is turned off in notification tests so they decide when a
    batch is sent.
@@ -60,5 +59,5 @@ Kafka delivers at least once.
 - A Kafka outage delays notifications and actual-wait records but loses nothing.
 - Events can arrive twice or out of step with the database; consumers are safe against both.
 - `eta` and `notification` now depend on `events` (allowed module dependencies updated).
-- Known limits: English only, no Telegram yet, notification sends under a row lock, and an actual
+- Known limits: no Telegram yet, notification sends under a row lock, and an actual
   wait could in theory arrive before its JOIN row exists (the relay delay makes this very unlikely).

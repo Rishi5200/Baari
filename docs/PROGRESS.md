@@ -21,7 +21,7 @@ Phase 4 notes and known gaps (all in ADR 0010):
 - Not modelled yet: session start and late start, a learned transition gap (fixed 30 s), a learned no-show rate (fixed 0), the nightly calibration factor (fixed 1.0). Phase 6 backtesting decides which to add.
 - Smoothing state is in memory per instance (a patient moving between instances may briefly see a fresh range).
 - The plain REST `GET /api/public/tokens/{code}` has no ETA; only the page and the stream do.
-- The typical wait on the join page ("if you join now") was in the Phase 3 note but is not in the Phase 4 task list; not built.
+- The typical wait on the join page and the TV was built later (2026-12-23).
 - The ETA JavaScript (token page and console) has no automated tests; the server side of the same text is tested.
 
 ## Phase 3 plan (all built, 2026-11-14)
@@ -41,7 +41,7 @@ Phase 4 notes and known gaps (all in ADR 0010):
 Phase 3 notes:
 - QR image is **not** built: the user declined adding ZXing, so the poster shows the join URL as text. The TV has no QR either (rotating QR is Phase 8).
 - htmx not used (needs a vendored script); vanilla `fetch()` instead, see ADR 0008.
-- Predicted start time per waiting patient was built in Phase 4; the typical wait on the join page was not (see Phase 4 notes).
+- Predicted start time per waiting patient was built in Phase 4; the typical wait on the join page came later (2026-12-23).
 - Telegram alerts button on the token page is Phase 5.
 - Console, token and TV JavaScript has no automated tests; checked by hand in a browser on the dev stack (login, open day, walk-in with `<b>` in the name rendered as text, call next, start, complete, live token page in Hindi).
 
@@ -253,6 +253,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
   - ADRs written: 0003 (counter row), 0004 (call-next row lock), 0005 (transactional outbox).
 
 ## Session log
+- 2026-12-23 (skipped items) — Built what earlier phases had left out: the analytics page and API (ADR 0018), the wait to expect on the join page, its API and the TV, alerts in the language the patient joined in (V8), and settings per clinic (ADR 0019). Fixed: the accuracy page lost no-shows once the day closed; `baari.queue.default-service-minutes` was never read and is gone. Updated Kafka, Caddy, Prometheus, Grafana, the GitHub actions, Maven, two libraries and two build plugins. Not taken: Spring Boot 4.2.1 with Modulith 2.2.0 (needs a decision), Java 25 and PostgreSQL 18 (their CI fails). Next: that decision, the Telegram bot, doctor timetables, README visuals, the public deploy.
 - 2026-12-23 (docs) — The command list now lives in `docs/COMMANDS.md`, linked from the README. No code changes. Next: the public deploy.
 - 2026-12-23 (Wi-Fi demo) — `ops/lan.env` lets phones on the same Wi-Fi join the local production stack (README). Fixed: the demo driver crashed on every tick when today's day was not open yet (`"day": null`), so a fresh stack never moved; regression test added. Fixed: the big token code wrapped over two lines on the "It is your turn" screen and the TV. Checked in the browser: join on the Wi-Fi address, live estimate, staff call, TV, poster QR link. Confirmed by the user on a real phone over Wi-Fi: join, token page, green "It is your turn" screen after a staff call. 309 unit, 267 integration, 24 simulator tests green. Next: the public deploy.
 - 2026-12-23 — Status check, no code changes. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests, coverage rule met. On the `GuestRyzen` Windows account Java needs `-Djdk.net.unixdomain.tmpdir` pointing outside `AppData` (now saved in the user's `JAVA_TOOL_OPTIONS`). Next is unchanged.

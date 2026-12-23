@@ -22,14 +22,18 @@ Built as a portfolio project for Java backend roles: Java 21, Spring Boot 4, Pos
 
 ## What it does
 
-- **Patients** join by QR (no app, no login), get a token like `A-017`, and see their position and a
-  wait range that updates live. They can cancel. The clinic prints a QR poster for the door; for
+- **Patients** scan a QR code (no app, no login), see the wait to expect before joining, get a token
+  like `A-017`, and follow their position and a wait range that updates live. They can cancel. Pages
+  and alerts are in English or Hindi. The clinic prints a QR poster for the door; for
   queues in rotating mode, the TV shows a QR code that changes every minute, so nobody can join from home.
 - **Reception** opens the day, adds walk-ins, marks priority (elderly, pregnant, disabled) and
   emergencies, and calls, starts, completes, marks no-shows and recalls them.
 - **Doctors** call their next patient. A queue can be served by one doctor or a pool of doctors.
-- **The TV** shows "now serving" and the next tokens, updated instantly, plus the rotating join QR code.
-- **Clinic admins** manage doctors, queues and staff, and see how accurate the estimates were.
+- **The TV** shows "now serving" and the next tokens, updated instantly, the wait to expect for
+  someone joining now, and the rotating join QR code.
+- **Clinic admins** manage doctors, queues, staff and the clinic's own settings (grace period, limits, how
+  early patients are called back), and see daily figures, the busiest hours and how accurate the
+  estimates were.
 - **Every staff user**, the platform admin included, can change their own password; their other
   sessions are logged out.
 
