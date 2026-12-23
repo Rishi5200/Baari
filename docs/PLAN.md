@@ -697,7 +697,7 @@ lists DLT messages (stretch).
 
 ## 12. Phases, tasks, and acceptance criteria
 
-Rough effort for one developer working part-time with Claude Code: 7–9 weeks.
+Rough effort for one developer working part-time: 7–9 weeks.
 **Don't skip "Done when".** Each phase ends with a green `./mvnw verify`, an updated
 PROGRESS.md, and a tag `phase-N`.
 

@@ -1,6 +1,6 @@
 # 0009. Open questions resolved at the end of Phase 3
 
-Date: 2026-11-20 · Status: Accepted (decided by Claude at the user's request: "decide the questions yourself for now"; the user can overrule any of them)
+Date: 2026-11-20 · Status: Accepted (provisional; any of these can be changed later)
 
 ## Context
 Four questions had been left open in PROGRESS.md. None blocks Phase 4, but each needs a decision so it

@@ -1,6 +1,6 @@
 # Progress log
 
-Update this file at the end of every Claude Code session.
+Update this file at the end of every work session.
 
 ## Current phase
 Phase 9 — Deploy & README: everything that can be done without a server is built and checked locally (2026-11-21). Open: the public deploy (needs a VM and a domain from the user) and the demo GIF/live link in the README. Phases 1 to 4 and 6 to 8 are tagged. Phase 5 is complete except the Telegram channel and its phone check, which the user deferred until all phases are done, so `phase-5` is not tagged.
@@ -176,12 +176,12 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 4. Session timetable (product decision): would remove the short bias at JOIN (ADR 0012).
 
 ## Open questions for the user
-None. The four earlier questions were decided by Claude on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; the user can overrule them. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.
+None. The four earlier questions were decided on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; they can still be changed. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.
 
 ## Notes / decisions
 - `Ids.newId()` uses random UUIDs, not UUIDv7: UUIDv7 needs the current time and the only allowed time source is an injected `Clock`.
 - Boot 4.2 is only at RC, so we stay on 4.1.2.
-- Git identity on this machine is `Admin` with a different email from the Claude account; commits use that.
+- Commits in this repo are authored as Rishi Dhiman; `Admin` is only the Windows account that owns the folder.
 - Phase 1 choices not spelled out in PLAN (kept small, easy to change):
   - A DOCTOR login must be linked to a doctor record; other roles must not be.
   - Creating a clinic also creates its first CLINIC_ADMIN (otherwise nobody could manage it).
