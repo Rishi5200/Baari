@@ -88,15 +88,15 @@ Defaults agreed at the start of Phase 2: global `baari.queue.*` settings only; r
 
 ## Verified locally (2026-11-14, after Phase 3)
 - `./mvnw verify`: BUILD SUCCESS. 191 unit tests (incl. `ModularityTest`), 186 integration tests, Spotless clean, JaCoCo rule met
-- Phase 2: full verify green and CI green on `7f8ab16`; tagged `phase-2`
+- Phase 2: full verify green and CI green on `fa478e1`; tagged `phase-2`
 
 ## Verified locally (2026-11-14, Phase 2)
 - `./mvnw verify`: BUILD SUCCESS. 32 unit tests, 55 integration tests, Modulith verify
 - Dev profile on the compose stack: seed runs once, seeded receptionist and clinic admin log in through the real form, session stored in Redis, admin pages render with seeded data
 
 ## CI
-- Phase 1, `951a318`: success. https://github.com/Rishi5200/Baari/actions/runs/43584766134
-- Phase 0, `f8f4c69`: success. https://github.com/Rishi5200/Baari/actions/runs/43581592618
+- Phase 1, `422f722`: success. https://github.com/Rishi5200/Baari/actions/runs/43584766134
+- Phase 0, `89ae1e8`: success. https://github.com/Rishi5200/Baari/actions/runs/43581592618
 
 ## Bugs found and fixed while verifying
 - Boot 4 ignores the old property `spring.session.redis.namespace`; the right one is `spring.session.data.redis.namespace`. Sessions were silently using the default key prefix; the session test now checks the keys exist.
@@ -163,7 +163,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] First platform admin on a real server (ADR 0016): `PlatformAdminBootstrap` creates it from `BAARI_ADMIN_USERNAME`/`BAARI_ADMIN_PASSWORD` if the username does not exist; `PlatformAdminBootstrapIT` (4). Before this a fresh production database had no login. Checked on the stack with only the `prod` profile and a fresh database: admin created once, password not in logs, dev logins rejected, clinic created through the admin pages.
 - [ ] Public URL over HTTPS with the demo clinic and driver: needs a VM + domain (user). Steps are in the README "Deploying" section: fill `ops/.env`, start, log in as the platform admin, create the clinic, its doctors, queues and a receptionist (the dev profile must not be used there).
 - [ ] README demo GIF and live link: after the deploy.
-- [x] "A stranger can run it locally with 3 commands": works here, and CI's `prod-stack` job ran the same compose command on a clean GitHub runner, green on the first run (commit 445e1b5): stack healthy, fan-out check, smoke checks, backup.
+- [x] "A stranger can run it locally with 3 commands": works here, and CI's `prod-stack` job ran the same compose command on a clean GitHub runner, green on the first run (commit d085f75): stack healthy, fan-out check, smoke checks, backup.
 
 ## Small features (2026-11-22)
 - [x] Scannable QR codes (ADR 0017; ZXing approved by the user 2026-11-22): `com.google.zxing:core` 3.5.4 only. Pure `common.QrCode` (error correction M, 4-module quiet zone, 1 to 512 characters, SVG with no inline styles); the poster inlines the SVG; the TV shows `<img>` from `/api/display/queues/{id}/join-qr.svg?key=` (rotating queues only, `no-store`) and `display.js` swaps it when the window number changes. `QrCodeTest` (12, decodes with ZXing's reader), `QrImagesIT` (4, poster and TV, including a window change). Browser check on the dev app (port 8081): screenshots of the poster and of the TV before and after a rotation decode to exactly the printed link; no console errors under the CSP.
@@ -257,7 +257,7 @@ None. The four earlier questions were decided by Claude on 2026-11-20 and record
 - 2026-12-23 — Status check, no code changes. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests, coverage rule met. On the `GuestRyzen` Windows account Java needs `-Djdk.net.unixdomain.tmpdir` pointing outside `AppData` (now saved in the user's `JAVA_TOOL_OPTIONS`). Next is unchanged.
 - 2026-11-20 (Phase 5, in progress) — Outbox relay, dedup, DLT, notification planner and dispatcher, actuals consumer, ADR 0011, `OutboxRelayIT` (4) and `NotificationIT` (6). Telegram waits for the user's bot. Next: full verify, then Telegram.
 - 2026-11-20 (Phase 4) — ETA v1 in one go: queue read models, pure estimators, projector, smoother and display rounding (61 unit tests), `EtaService`, prediction log with actuals and metrics, V4 migration, token page, stream and console wiring in English and Hindi, ADR 0010, `EtaIT` (17). Next: browser check, push, CI, tag `phase-4`, then Phase 5.
-- 2026-11-20 (Phase 3 close) — CI green on `cc353ad`, reconnect check done by hand, open questions decided (ADR 0009), tagged `phase-3` on `cc353ad`. Next: Phase 4.
+- 2026-11-20 (Phase 3 close) — CI green on `cd1bfac`, reconnect check done by hand, open questions decided (ADR 0009), tagged `phase-3` on `cd1bfac`. Next: Phase 4.
 <!-- newest first: YYYY-MM-DD — what was done, what's next -->
 - 2026-11-22 — QR codes on the poster and the rotating TV (ZXing core, ADR 0017); change-your-own-password page for every role with other sessions ended (ADR 0016 updated). Next: public deploy when the user has a VM and a domain.
 - 2026-11-14 (Phase 3) — All Phase 3 tasks in one go: SSE hub with Redis fan-out and coalescing, patient join/token pages, staff console, TV display, poster print view, English and Hindi, ADR 0008, 33 new tests. Pushed. Next: reconnect manual check, CI, tag `phase-3`, then Phase 4.
