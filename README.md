@@ -210,7 +210,7 @@ network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied
 
 | | |
 |---|---|
-| Language, framework | Java 21 (records, sealed types, pattern matching, virtual threads), Spring Boot 4.1, Spring Modulith |
+| Language, framework | Java 21 (records, sealed types, pattern matching, virtual threads), Spring Boot 4.2, Spring Modulith |
 | Data | PostgreSQL 17, Flyway, Spring Data JPA and `JdbcClient` for the hot paths |
 | Messaging, cache | Kafka (KRaft) with a transactional outbox; Redis for sessions, rate limits (Bucket4j) and pub/sub |
 | UI | Server-rendered Thymeleaf, small vanilla JS, Server-Sent Events, English and Hindi; QR codes drawn as SVG from ZXing core ([ADR 0017](docs/adr/0017-qr-codes-as-svg-with-zxing-core.md)) |

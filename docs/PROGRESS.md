@@ -180,7 +180,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
 
 ## Notes / decisions
 - `Ids.newId()` uses random UUIDs, not UUIDv7: UUIDv7 needs the current time and the only allowed time source is an injected `Clock`.
-- Boot 4.2 is only at RC, so we stay on 4.1.2.
+- Upgraded to Boot 4.2.1 and Modulith 2.2.0 on 2026-12-24. `server.forward-headers-strategy` became `server.request.header.forwarded.strategy`, and `server.error.*` in the prod profile (ignored since Boot 4.0) became `spring.web.error.*`.
 - Commits in this repo are authored as Rishi Dhiman; `Admin` is only the Windows account that owns the folder.
 - Phase 1 choices not spelled out in PLAN (kept small, easy to change):
   - A DOCTOR login must be linked to a doctor record; other roles must not be.
@@ -253,6 +253,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
   - ADRs written: 0003 (counter row), 0004 (call-next row lock), 0005 (transactional outbox).
 
 ## Session log
+- 2026-12-24 — Spring Boot 4.2.1 and Modulith 2.2.0; two renamed settings corrected. `EtaIT` waits for the notification planner before it changes a setting (it could keep the old value on a slow machine). Full suite green: 317 unit, 295 integration, 24 simulator tests. Next: Telegram bot and the doctor timetable decision, then the README visuals.
 - 2026-12-23 (skipped items) — Built what earlier phases had left out: the analytics page and API (ADR 0018), the wait to expect on the join page, its API and the TV, alerts in the language the patient joined in (V8), and settings per clinic (ADR 0019). Fixed: the accuracy page lost no-shows once the day closed; `baari.queue.default-service-minutes` was never read and is gone. Updated Kafka, Caddy, Prometheus, Grafana, the GitHub actions, Maven, two libraries and two build plugins. Not taken: Spring Boot 4.2.1 with Modulith 2.2.0 (needs a decision), Java 25 and PostgreSQL 18 (their CI fails). Next: that decision, the Telegram bot, doctor timetables, README visuals, the public deploy.
 - 2026-12-23 (docs) — The command list now lives in `docs/COMMANDS.md`, linked from the README. No code changes. Next: the public deploy.
 - 2026-12-23 (Wi-Fi demo) — `ops/lan.env` lets phones on the same Wi-Fi join the local production stack (README). Fixed: the demo driver crashed on every tick when today's day was not open yet (`"day": null`), so a fresh stack never moved; regression test added. Fixed: the big token code wrapped over two lines on the "It is your turn" screen and the TV. Checked in the browser: join on the Wi-Fi address, live estimate, staff call, TV, poster QR link. Confirmed by the user on a real phone over Wi-Fi: join, token page, green "It is your turn" screen after a staff call. 309 unit, 267 integration, 24 simulator tests green. Next: the public deploy.

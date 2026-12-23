@@ -74,7 +74,10 @@ logging:
 
 server:
   # Behind Caddy: use X-Forwarded-* so generated links (poster) carry the public https host.
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework
   servlet:
     session:
       cookie:
