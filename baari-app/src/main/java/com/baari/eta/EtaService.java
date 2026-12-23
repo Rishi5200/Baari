@@ -1,5 +1,6 @@
 package com.baari.eta;
 
+import com.baari.clinic.ClinicSettings;
 import com.baari.clinic.DoctorView;
 import com.baari.clinic.PublicQueue;
 import com.baari.clinic.QueueDirectory;
@@ -274,7 +275,9 @@ public class EtaService {
                 || Duration.between(loaded.loadedAt(), now).compareTo(HISTORY_TTL) >= 0) {
             List<ServiceSample> samples =
                     history.recent(clinicId, now.minus(Duration.ofDays(props.historyDays())), props.historyLimit());
-            DefaultEstimator fallback = new DefaultEstimator(props.defaultServiceMinutes() * 60);
+            DefaultEstimator fallback = new DefaultEstimator(ClinicSettings.or(
+                            directory.settings(clinicId).defaultServiceMinutes(), props.defaultServiceMinutes())
+                    * 60);
             RollingStatsEstimator rolling = new RollingStatsEstimator(
                     samples.stream()
                             .map(s -> new RollingStatsEstimator.Sample(

@@ -42,15 +42,17 @@ spring:
         repository-type: indexed
 
 baari:
-  queue: # PLAN §14; the same values are the defaults in QueueProperties
-    default-service-minutes: 6
+  # A clinic admin can override the values marked (*) for their clinic (ADR 0019).
+  eta: # PLAN §14; the other settings have their defaults in EtaProperties
+    default-service-minutes: 6 # (*) used until a clinic has enough history
+  queue: # PLAN §14; the same values are the defaults in QueueProperties; all are (*)
     no-show-grace-minutes: 3
     recall-insert-offset: 2
     max-consecutive-priority: 2
     max-open-tokens: 300
     max-joins-per-phone: 3 # QR joins per phone per queue per day (PLAN §9.3)
   notifications: # PLAN §14
-    notify-ahead-count: 3 # told to come back when at position 3 or better
+    notify-ahead-count: 3 # (*) told to come back when at position 3 or better
     log-enabled: true # the log channel; the real channels need their own settings
     max-attempts: 5
   ml: # PLAN §8.6, §14

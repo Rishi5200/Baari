@@ -19,8 +19,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A line patients join. The {@code settings} jsonb column is not mapped yet (database default
- * {@code '{}'}); it is first needed for queue limits in Phase 2.
+ * A line patients join. The {@code settings} jsonb column is not mapped (database default
+ * {@code '{}'}): settings are per clinic for now (ADR 0019).
  */
 @Entity
 @Table(name = "service_queue")

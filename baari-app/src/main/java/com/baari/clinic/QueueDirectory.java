@@ -65,9 +65,7 @@ public class QueueDirectory {
     @Transactional(readOnly = true)
     public Optional<QueueInfo> find(UUID queueId) {
         return queues.findById(queueId)
-                .flatMap(queue -> clinics.findById(queue.getClinicId())
-                        .map(clinic ->
-                                new QueueInfo(queue.toView(), clinic.toView().timezone())));
+                .flatMap(queue -> clinics.findById(queue.getClinicId()).map(clinic -> queueInfo(clinic, queue)));
     }
 
     /** The queue behind a join link {@code /j/{clinicSlug}/{queueSlug}}, with its active doctors. */
@@ -112,9 +110,19 @@ public class QueueDirectory {
                 .orElse(Map.of());
     }
 
+    /** What the clinic has overridden; nothing for an unknown clinic. */
+    @Transactional(readOnly = true)
+    public ClinicSettings settings(UUID clinicId) {
+        return clinics.findById(clinicId).map(ClinicEntity::getSettings).orElse(ClinicSettings.NONE);
+    }
+
+    private static QueueInfo queueInfo(ClinicEntity clinic, ServiceQueueEntity queue) {
+        return new QueueInfo(queue.toView(), clinic.toView().timezone(), clinic.getSettings());
+    }
+
     private PublicQueue publicQueue(ClinicEntity clinic, ServiceQueueEntity queue) {
         return new PublicQueue(
-                new QueueInfo(queue.toView(), clinic.toView().timezone()),
+                queueInfo(clinic, queue),
                 clinic.toView().slug(),
                 clinic.toView().name(),
                 doctors.findAllById(queue.getDoctorIds()).stream()

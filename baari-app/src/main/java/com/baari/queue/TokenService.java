@@ -59,7 +59,7 @@ public class TokenService {
     private final TokenRepository tokens;
     private final EventLog events;
     private final PhoneHasher phoneHasher;
-    private final QueueProperties settings;
+    private final QueueProperties platform;
     private final QueueMetrics metrics;
     private final Clock clock;
     private final TransactionTemplate transaction;
@@ -71,7 +71,7 @@ public class TokenService {
             TokenRepository tokens,
             EventLog events,
             PhoneHasher phoneHasher,
-            QueueProperties settings,
+            QueueProperties platform,
             QueueMetrics metrics,
             Clock clock,
             PlatformTransactionManager transactionManager) {
@@ -82,7 +82,7 @@ public class TokenService {
         this.tokens = tokens;
         this.events = events;
         this.phoneHasher = phoneHasher;
-        this.settings = settings;
+        this.platform = platform;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
@@ -188,6 +188,7 @@ public class TokenService {
             }
         }
 
+        QueueProperties settings = platform.forClinic(info.settings());
         TokenEntity.Patient patient = patient(request);
         if (patient.phoneHash() != null) {
             tokens.findFirstByQueueDayIdAndPhoneHashAndStatusIn(day.getId(), patient.phoneHash(), TokenStatus.OPEN)
@@ -273,7 +274,7 @@ public class TokenService {
             List<TokenView> order = NextTokenPolicy.projectOrder(
                     new QueueSnapshot(waiting),
                     new NextTokenPolicy.State(day.getConsecutivePriorityServed()),
-                    settings.policySettings());
+                    platform.forClinic(info.settings()).policySettings());
             position = order.indexOf(token.toTokenView()) + 1;
         }
         return new IssuedToken(

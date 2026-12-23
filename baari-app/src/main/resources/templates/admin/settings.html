@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Settings')}"></head>
+<body>
+<header th:replace="~{layout :: topbar}"></header>
+<main class="narrow">
+  <h1>Clinic settings</h1>
+  <p>These apply to every queue of your clinic. Leave a field empty to use the standard value.
+    Wait times can take up to a minute to follow a change.</p>
+  <th:block th:replace="~{layout :: flash}"></th:block>
+
+  <form method="post" th:action="@{/admin/settings}">
+    <label>Usual consultation length (minutes)
+      <input type="number" name="defaultServiceMinutes" min="1" max="60" step="1"
+             th:value="${form.defaultServiceMinutes()}" th:placeholder="${'Standard: ' + standard.defaultServiceMinutes()}">
+      <span class="small">Used for wait times until the clinic has enough history of its own.</span>
+      <small th:replace="~{layout :: fieldError('defaultServiceMinutes')}"></small>
+    </label>
+    <label>Grace period for a called patient (minutes)
+      <input type="number" name="noShowGraceMinutes" min="0" max="30" step="1"
+             th:value="${form.noShowGraceMinutes()}" th:placeholder="${'Standard: ' + standard.noShowGraceMinutes()}">
+      <span class="small">After this, staff can mark the patient as a no-show without being asked to confirm.</span>
+      <small th:replace="~{layout :: fieldError('noShowGraceMinutes')}"></small>
+    </label>
+    <label>A recalled patient waits behind
+      <input type="number" name="recallInsertOffset" min="1" max="20" step="1"
+             th:value="${form.recallInsertOffset()}" th:placeholder="${'Standard: ' + standard.recallInsertOffset()}">
+      <span class="small">Number of waiting patients who go first when a no-show comes back.</span>
+      <small th:replace="~{layout :: fieldError('recallInsertOffset')}"></small>
+    </label>
+    <label>Priority patients in a row
+      <input type="number" name="maxConsecutivePriority" min="0" max="10" step="1"
+             th:value="${form.maxConsecutivePriority()}" th:placeholder="${'Standard: ' + standard.maxConsecutivePriority()}">
+      <span class="small">After this many, one normal patient is called.</span>
+      <small th:replace="~{layout :: fieldError('maxConsecutivePriority')}"></small>
+    </label>
+    <label>Tell patients to come back at position
+      <input type="number" name="notifyAheadCount" min="1" max="20" step="1"
+             th:value="${form.notifyAheadCount()}" th:placeholder="${'Standard: ' + standard.notifyAheadCount()}">
+      <span class="small">For example 3: the alert goes out when the patient is third in line or closer.</span>
+      <small th:replace="~{layout :: fieldError('notifyAheadCount')}"></small>
+    </label>
+    <label>Most open tokens per queue and day
+      <input type="number" name="maxOpenTokens" min="1" max="1000" step="1"
+             th:value="${form.maxOpenTokens()}" th:placeholder="${'Standard: ' + standard.maxOpenTokens()}">
+      <span class="small">Further patients are refused until some are finished.</span>
+      <small th:replace="~{layout :: fieldError('maxOpenTokens')}"></small>
+    </label>
+    <label>QR joins per phone, queue and day
+      <input type="number" name="maxJoinsPerPhone" min="1" max="10" step="1"
+             th:value="${form.maxJoinsPerPhone()}" th:placeholder="${'Standard: ' + standard.maxJoinsPerPhone()}">
+      <span class="small">Reception can always add a patient at the desk.</span>
+      <small th:replace="~{layout :: fieldError('maxJoinsPerPhone')}"></small>
+    </label>
+    <button type="submit">Save</button>
+  </form>
+</main>
+</body>
+</html>

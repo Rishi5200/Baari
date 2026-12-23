@@ -43,7 +43,7 @@ public class QueueQueryService {
     private final QueueAccess access;
     private final QueueDayRepository days;
     private final TokenRepository tokens;
-    private final QueueProperties settings;
+    private final QueueProperties platform;
     private final Clock clock;
 
     QueueQueryService(
@@ -51,19 +51,22 @@ public class QueueQueryService {
             QueueAccess access,
             QueueDayRepository days,
             TokenRepository tokens,
-            QueueProperties settings,
+            QueueProperties platform,
             Clock clock) {
         this.directory = directory;
         this.access = access;
         this.days = days;
         this.tokens = tokens;
-        this.settings = settings;
+        this.platform = platform;
         this.clock = clock;
     }
 
-    /** The call-order settings in force, so replays of past days order patients as the queue did. */
-    public NextTokenPolicy.Settings policySettings() {
-        return settings.policySettings();
+    /**
+     * The call-order settings a clinic uses now, for replaying its past days. A change made in between
+     * is not known to the replay.
+     */
+    public NextTokenPolicy.Settings policySettings(UUID clinicId) {
+        return platform.forClinic(directory.settings(clinicId)).policySettings();
     }
 
     /** The queue behind a join link, with today's status and how many are waiting. */
@@ -94,7 +97,8 @@ public class QueueQueryService {
 
         Integer position = null;
         if (token.getStatus() == TokenStatus.WAITING) {
-            List<TokenEntity> order = TokenViews.inCallOrder(waiting(day), day, settings.policySettings());
+            List<TokenEntity> order = TokenViews.inCallOrder(
+                    waiting(day), day, platform.forClinic(info.settings()).policySettings());
             position = order.indexOf(token) + 1;
         }
         Map<UUID, String> rooms = directory.roomLabels(day.getQueueId());
@@ -176,7 +180,7 @@ public class QueueQueryService {
                         day.getStatus(),
                         day.toView().lastEventSeq(),
                         new NextTokenPolicy.State(day.getConsecutivePriorityServed()),
-                        settings.policySettings(),
+                        platform.forClinic(info.settings()).policySettings(),
                         tokens.findByQueueDayIdOrderByNumberAsc(day.getId()).stream()
                                 .map(t -> new QueueLiveState.LiveToken(
                                         t.toTokenView(),
@@ -223,7 +227,8 @@ public class QueueQueryService {
         }
         QueueDayEntity day = found.get();
         Map<UUID, String> rooms = directory.roomLabels(queueId);
-        List<TokenEntity> waiting = TokenViews.inCallOrder(waiting(day), day, settings.policySettings());
+        List<TokenEntity> waiting = TokenViews.inCallOrder(
+                waiting(day), day, platform.forClinic(info.settings()).policySettings());
         return new DisplayBoard(
                 info.queue().name(),
                 day.getStatus(),
@@ -260,7 +265,12 @@ public class QueueQueryService {
         List<TokenEntity> all = tokens.findByQueueDayIdOrderByNumberAsc(day.getId());
         return new Board(
                 day.toView(),
-                views(info, TokenViews.inCallOrder(waiting(day), day, settings.policySettings())),
+                views(
+                        info,
+                        TokenViews.inCallOrder(
+                                waiting(day),
+                                day,
+                                platform.forClinic(info.settings()).policySettings())),
                 views(info, withStatus(all, TokenStatus.CALLED)),
                 views(info, withStatus(all, TokenStatus.IN_CONSULTATION)),
                 views(info, withStatus(all, TokenStatus.NO_SHOW)),

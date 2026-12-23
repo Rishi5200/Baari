@@ -6,6 +6,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.baari.AbstractIntegrationTest;
 import com.baari.clinic.ClinicAdminService;
+import com.baari.clinic.ClinicSettings;
+import com.baari.clinic.ClinicSettingsService;
 import com.baari.clinic.ClinicView;
 import com.baari.clinic.DoctorAdminService;
 import com.baari.clinic.DoctorDetails;
@@ -79,6 +81,9 @@ class EtaIT extends AbstractIntegrationTest {
 
     @Autowired
     ClinicAdminService clinicAdmin;
+
+    @Autowired
+    ClinicSettingsService settings;
 
     @Autowired
     DoctorAdminService doctorAdmin;
@@ -306,6 +311,19 @@ class EtaIT extends AbstractIntegrationTest {
             assertThat(eta.patientView(joined.publicCode()).eta()).isEqualTo(promised);
         }
         assertThat(eta.typicalWait(queue).orElseThrow().kind()).isEqualTo(EtaDisplay.Kind.RANGE);
+    }
+
+    @Test
+    void theClinicsOwnConsultationLengthIsUsedUntilThereIsHistory() {
+        IssuedToken first = walkIn();
+        IssuedToken second = walkIn();
+        assertThat(eta.projectQueue(queue)).isPresent();
+        int before = eta.estimates(queue).get(second.tokenId()).waitSeconds();
+
+        settings.update(admin, new ClinicSettings(20, null, null, null, null, null, null));
+        CLOCK.advance(Duration.ofSeconds(61)); // the estimator is kept for a minute
+        assertThat(eta.estimates(queue).get(second.tokenId()).waitSeconds()).isGreaterThan(before + 10 * 60);
+        assertThat(eta.estimates(queue).get(first.tokenId()).position()).isEqualTo(1);
     }
 
     @Test

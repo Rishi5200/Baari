@@ -56,7 +56,7 @@ public class TokenActionService {
     private final QueueDayRepository days;
     private final TokenRepository tokens;
     private final EventLog events;
-    private final QueueProperties settings;
+    private final QueueProperties platform;
     private final QueueMetrics metrics;
     private final Clock clock;
 
@@ -66,7 +66,7 @@ public class TokenActionService {
             QueueDayRepository days,
             TokenRepository tokens,
             EventLog events,
-            QueueProperties settings,
+            QueueProperties platform,
             QueueMetrics metrics,
             Clock clock) {
         this.metrics = metrics;
@@ -75,7 +75,7 @@ public class TokenActionService {
         this.days = days;
         this.tokens = tokens;
         this.events = events;
-        this.settings = settings;
+        this.platform = platform;
         this.clock = clock;
     }
 
@@ -106,7 +106,7 @@ public class TokenActionService {
                         new QueueSnapshot(
                                 waiting.stream().map(TokenEntity::toTokenView).toList()),
                         new NextTokenPolicy.State(day.getConsecutivePriorityServed()),
-                        settings.policySettings())
+                        platform.forClinic(info.settings()).policySettings())
                 .orElseThrow(NoOneWaitingException::new);
 
         TokenEntity token = byId.get(decision.token().id());
@@ -194,7 +194,10 @@ public class TokenActionService {
         Locked locked = lock(caller, tokenId);
         Instant now = clock.instant();
         TokenEntity token = locked.token();
-        token.markNoShow(now, Duration.ofMinutes(settings.noShowGraceMinutes()), force);
+        token.markNoShow(
+                now,
+                Duration.ofMinutes(platform.forClinic(locked.info().settings()).noShowGraceMinutes()),
+                force);
         boolean forced = token.getFlags().contains(TokenFlag.FORCED_NO_SHOW.name());
         long seq = append(locked, caller, EventType.NO_SHOW, now, data(token, "forced", forced));
         events.publish(new TokenNoShow(
@@ -219,7 +222,9 @@ public class TokenActionService {
                         .map(TokenEntity::toTokenView)
                         .toList();
         long sortKey = NextTokenPolicy.recallSortKey(
-                new QueueSnapshot(waiting), token.toTokenView(), settings.policySettings());
+                new QueueSnapshot(waiting),
+                token.toTokenView(),
+                platform.forClinic(locked.info().settings()).policySettings());
         token.recall(locked.day().getServiceDate(), today(locked.info()), sortKey);
         long seq = append(locked, caller, EventType.RECALLED, now, data(token, "sortKey", sortKey));
         events.publish(new TokenRecalled(

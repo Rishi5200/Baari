@@ -908,12 +908,12 @@ Write these as the phases happen:
 baari:
   clock.mode: system            # system | accelerated (demo profile only)
   queue:
-    default-service-minutes: 6
     no-show-grace-minutes: 3
     recall-insert-offset: 2
     max-consecutive-priority: 2
     max-open-tokens: 300
   eta:
+    default-service-minutes: 6
     min-samples: 20
     ewma-alpha: 0.1
     milestone-positions: [10, 5, 3, 1]
@@ -939,7 +939,7 @@ baari:
 spring:
   threads.virtual.enabled: true
 ```
-Per-clinic overrides live in `clinic.settings` / `service_queue.settings` JSON and take precedence.
+Per-clinic overrides live in `clinic.settings` JSON and take precedence (ADR 0019 lists which; `service_queue.settings` is not used yet).
 
 ---
 

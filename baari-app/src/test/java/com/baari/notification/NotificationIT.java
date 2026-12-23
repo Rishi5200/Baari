@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.baari.AbstractIntegrationTest;
 import com.baari.clinic.ClinicAdminService;
+import com.baari.clinic.ClinicSettings;
+import com.baari.clinic.ClinicSettingsService;
 import com.baari.clinic.ClinicView;
 import com.baari.clinic.DoctorAdminService;
 import com.baari.clinic.DoctorDetails;
@@ -126,6 +128,9 @@ class NotificationIT extends AbstractIntegrationTest {
     ClinicAdminService clinicAdmin;
 
     @Autowired
+    ClinicSettingsService settings;
+
+    @Autowired
     DoctorAdminService doctorAdmin;
 
     @Autowired
@@ -137,6 +142,7 @@ class NotificationIT extends AbstractIntegrationTest {
     @Autowired
     KafkaTemplate<String, String> kafka;
 
+    StaffPrincipal admin;
     StaffPrincipal receptionist;
     StaffPrincipal doctor;
     UUID queue;
@@ -151,8 +157,7 @@ class NotificationIT extends AbstractIntegrationTest {
                         "Asia/Kolkata",
                         "admin-" + UUID.randomUUID().toString().substring(0, 8),
                         "s3cret-pass"));
-        StaffPrincipal admin =
-                new StaffPrincipal(UUID.randomUUID(), "admin", StaffRole.CLINIC_ADMIN, clinic.id(), null);
+        admin = new StaffPrincipal(UUID.randomUUID(), "admin", StaffRole.CLINIC_ADMIN, clinic.id(), null);
         receptionist = new StaffPrincipal(UUID.randomUUID(), "rec", StaffRole.RECEPTIONIST, clinic.id(), null);
         UUID doctorId =
                 doctorAdmin.create(admin, new DoctorDetails("Dr. Sharma", null)).id();
@@ -376,6 +381,20 @@ class NotificationIT extends AbstractIntegrationTest {
         awaitPlanned(token.tokenId(), "CALLED");
         dispatchAll();
         assertThat(channel.sentTo(token.tokenId())).anyMatch(t -> t.contains("आपकी बारी आ गई है"));
+    }
+
+    @Test
+    void theClinicDecidesHowEarlyPatientsAreToldToComeBack() {
+        settings.update(admin, new ClinicSettings(null, null, null, null, null, null, 1));
+        IssuedToken first = walkIn();
+        IssuedToken second = walkIn();
+        IssuedToken third = walkIn();
+        awaitPlanned(first.tokenId(), "NEAR_TURN");
+
+        // the second patient's alert, planned from a later event, proves the joins were handled
+        actions.callNext(doctor, queue, null);
+        awaitPlanned(second.tokenId(), "NEAR_TURN");
+        assertThat(rows(third.tokenId(), "NEAR_TURN")).isZero();
     }
 
     private void makeDueNow(UUID tokenId) {

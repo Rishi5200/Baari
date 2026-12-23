@@ -1,5 +1,6 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.ClinicSettings;
 import com.baari.clinic.ClinicView;
 import com.baari.common.AssignedIdEntity;
 import jakarta.persistence.Column;
@@ -9,10 +10,11 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
- * A clinic (tenant). The {@code settings} jsonb column is not mapped yet: nothing reads it until
- * later phases, and the database default ({@code '{}'}) fills it on insert.
+ * A clinic (tenant). {@code settings} holds only what the clinic chose to override (ADR 0019).
  */
 @Entity
 @Table(name = "clinic")
@@ -30,6 +32,10 @@ public class ClinicEntity extends AssignedIdEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "settings", nullable = false)
+    private ClinicSettings settings = ClinicSettings.NONE;
+
     protected ClinicEntity() {}
 
     public ClinicEntity(UUID id, String slug, String name, ZoneId timezone, Instant createdAt) {
@@ -42,6 +48,14 @@ public class ClinicEntity extends AssignedIdEntity {
 
     public String getSlug() {
         return slug;
+    }
+
+    public ClinicSettings getSettings() {
+        return settings;
+    }
+
+    public void updateSettings(ClinicSettings settings) {
+        this.settings = Objects.requireNonNull(settings, "settings");
     }
 
     public ClinicView toView() {

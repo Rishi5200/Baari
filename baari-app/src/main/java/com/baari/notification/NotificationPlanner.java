@@ -1,5 +1,7 @@
 package com.baari.notification;
 
+import com.baari.clinic.ClinicSettings;
+import com.baari.clinic.QueueDirectory;
 import com.baari.eta.EtaService;
 import com.baari.eta.TokenEstimate;
 import com.baari.events.EventHeaders;
@@ -47,6 +49,7 @@ class NotificationPlanner {
     private final ProcessedEvents processed;
     private final QueueQueryService queues;
     private final EtaService eta;
+    private final QueueDirectory directory;
     private final List<NotificationChannel> channels;
     private final NotificationProperties props;
     private final JdbcClient jdbc;
@@ -58,6 +61,7 @@ class NotificationPlanner {
             ProcessedEvents processed,
             QueueQueryService queues,
             EtaService eta,
+            QueueDirectory directory,
             List<NotificationChannel> channels,
             NotificationProperties props,
             JdbcClient jdbc,
@@ -69,6 +73,7 @@ class NotificationPlanner {
         this.processed = processed;
         this.queues = queues;
         this.eta = eta;
+        this.directory = directory;
         this.channels = channels;
         this.props = props;
         this.jdbc = jdbc;
@@ -115,9 +120,13 @@ class NotificationPlanner {
 
     private void planNearTurn(UUID queueDayId) {
         queues.queueIdOfDay(queueDayId).ifPresent(queueId -> {
+            int ahead = directory
+                    .find(queueId)
+                    .map(info -> ClinicSettings.or(info.settings().notifyAheadCount(), props.notifyAheadCount()))
+                    .orElse(props.notifyAheadCount());
             Map<UUID, TokenEstimate> estimates = eta.estimates(queueId);
             estimates.forEach((tokenId, estimate) -> {
-                if (estimate.position() <= props.notifyAheadCount()) {
+                if (estimate.position() <= ahead) {
                     planFor(tokenId, NotificationKind.NEAR_TURN);
                 }
             });

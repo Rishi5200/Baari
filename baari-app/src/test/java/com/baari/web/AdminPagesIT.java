@@ -295,6 +295,48 @@ class AdminPagesIT extends AbstractIntegrationTest {
     // --- the pages work for the roles that may use them
 
     @Test
+    void theClinicAdminChangesSettingsAndAnEmptyFieldMeansStandard() throws Exception {
+        mvc.perform(get("/admin/settings").with(as(adminA)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Standard: 300")));
+        mvc.perform(post("/admin/settings")
+                        .param("maxOpenTokens", "40")
+                        .param("noShowGraceMinutes", "")
+                        .param("clinicId", clinicB.id().toString())
+                        .with(as(adminA))
+                        .with(csrf()))
+                .andExpect(redirectedUrl("/admin/settings"));
+        mvc.perform(get("/admin/settings").with(as(adminA)))
+                .andExpect(content().string(containsString("value=\"40\"")));
+        mvc.perform(get("/admin/settings").with(as(adminB)))
+                .andExpect(content().string(not(containsString("value=\"40\""))));
+    }
+
+    @Test
+    void settingsThatMakeNoSenseAreShownAgainWithErrors() throws Exception {
+        for (String wrong : List.of("0", "100000", "many")) {
+            mvc.perform(post("/admin/settings")
+                            .param("maxOpenTokens", wrong)
+                            .with(as(adminA))
+                            .with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("field-error")));
+        }
+    }
+
+    @Test
+    void otherRolesCannotOpenOrChangeTheSettings() throws Exception {
+        for (StaffPrincipal p : List.of(receptionistA, doctorUserA, PLATFORM)) {
+            expectStatus(
+                    p,
+                    List.of(
+                            get("/admin/settings"),
+                            post("/admin/settings").param("maxOpenTokens", "1").with(csrf())),
+                    403);
+        }
+    }
+
+    @Test
     void clinicAdminManagesDoctors() throws Exception {
         String name = unique("Dr. Kaur");
         mvc.perform(post("/admin/doctors")
