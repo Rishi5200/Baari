@@ -36,7 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <ul>
  *   <li>{@code TokenCalled}: the patient is told it is their turn.
- *   <li>{@code QueueDayClosed}: patients still open are told the queue has closed.
+ *   <li>{@code QueueDayClosed}: patients still open are told the queue has closed, unless the system
+ *       closed a forgotten day.
  *   <li>any other event: positions may have moved, so everyone within {@code notifyAheadCount} who
  *       has not been told yet gets a "come back" message.
  * </ul>
@@ -114,9 +115,14 @@ class NotificationPlanner {
                 // calling someone also moves everyone else up
                 planNearTurn(UUID.fromString(event.get("queueDayId").asString()));
             }
-            case "QueueDayClosed" ->
-                queues.expiredTokenIds(UUID.fromString(event.get("queueDayId").asString()))
-                        .forEach(token -> planFor(token, NotificationKind.QUEUE_CLOSED));
+            case "QueueDayClosed" -> {
+                // A day the system closed at night was over long ago: nobody wants to hear of it then.
+                if (!event.path("automatic").asBoolean(false)) {
+                    queues.expiredTokenIds(
+                                    UUID.fromString(event.get("queueDayId").asString()))
+                            .forEach(token -> planFor(token, NotificationKind.QUEUE_CLOSED));
+                }
+            }
             case "QueueDayOpened", "QueueDayPaused", "QueueDayResumed" -> {
                 // no patient-facing message; positions did not change
             }

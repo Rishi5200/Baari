@@ -24,8 +24,16 @@ public final class QueueDayEvents {
     /**
      * @param expired tokens that were still waiting, called or no-show and are now EXPIRED
      * @param autoCompleted tokens that were in consultation and are now COMPLETED (flag AUTO_CLOSED)
+     * @param automatic closed by the system because nobody closed it on the day; patients are not told
      */
     public record QueueDayClosed(
-            UUID eventId, Instant occurredAt, UUID clinicId, UUID queueDayId, long seq, int expired, int autoCompleted)
+            UUID eventId,
+            Instant occurredAt,
+            UUID clinicId,
+            UUID queueDayId,
+            long seq,
+            int expired,
+            int autoCompleted,
+            boolean automatic)
             implements QueueEvent {}
 }

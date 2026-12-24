@@ -70,6 +70,9 @@ class QueueDayServiceIT extends AbstractIntegrationTest {
     QueueDayService service;
 
     @Autowired
+    ForgottenDayJob job;
+
+    @Autowired
     ClinicAdminService clinicAdmin;
 
     @Autowired
@@ -381,6 +384,77 @@ class QueueDayServiceIT extends AbstractIntegrationTest {
             service.pause(admin, queueId);
 
             assertThat(service.close(admin, queueId).status()).isEqualTo(QueueDayStatus.CLOSED);
+        }
+    }
+
+    /** Days reception forgot to close (ADR 0025). NOW is 01:30 on the day itself in India. */
+    @Nested
+    class ForgottenDays {
+
+        private String status(UUID dayId) {
+            return jdbc.sql("SELECT status FROM queue_day WHERE id = ?")
+                    .param(dayId)
+                    .query(String.class)
+                    .single();
+        }
+
+        @Test
+        void aDayIsClosedThreeHoursAfterItsOwnMidnightAndNotBefore() {
+            UUID dayId = service.open(admin, queueId).id();
+
+            CLOCK.advance(Duration.ofHours(22)); // 23:30 the same day
+            job.closeForgotten();
+            assertThat(status(dayId)).isEqualTo("OPEN");
+
+            CLOCK.advance(Duration.ofMinutes(209)); // 02:59 the next day: a late clinic may still finish
+            job.closeForgotten();
+            assertThat(status(dayId)).isEqualTo("OPEN");
+
+            CLOCK.advance(Duration.ofMinutes(1)); // 03:00
+            assertThat(job.closeForgotten()).isPositive();
+            assertThat(status(dayId)).isEqualTo("CLOSED");
+        }
+
+        @Test
+        void patientsStopWaitingAndTheEventsSayTheSystemDidIt() {
+            QueueDayView day = service.open(admin, queueId);
+            UUID waiting = insertToken(day.id(), day.clinicId(), 1, TokenStatus.WAITING);
+            UUID inConsultation = insertToken(day.id(), day.clinicId(), 2, TokenStatus.IN_CONSULTATION);
+            service.pause(admin, queueId);
+            CLOCK.advance(Duration.ofDays(3));
+
+            job.closeForgotten();
+
+            assertThat(token(waiting)).containsEntry("status", "EXPIRED");
+            assertThat(token(inConsultation))
+                    .containsEntry("status", "COMPLETED")
+                    .containsEntry("flags", "{AUTO_CLOSED}");
+            var closing = events(day.id()).stream().skip(2).toList(); // after opened and paused
+            assertThat(closing)
+                    .hasSize(3)
+                    .allSatisfy(row -> assertThat(row)
+                            .containsEntry("actor_type", "SYSTEM")
+                            .containsEntry("actor_id", null));
+            assertThat(outbox(day.id()))
+                    .filteredOn(row -> row.get("event_type").equals("QueueDayClosed"))
+                    .singleElement()
+                    .satisfies(row -> assertThat((String) row.get("payload")).contains("\"automatic\": true"));
+        }
+
+        @Test
+        void aClosedDayAndTodaysDayAreLeftAlone() {
+            UUID yesterday = service.open(admin, queueId).id();
+            service.close(admin, queueId);
+            int before = events(yesterday).size();
+            CLOCK.advance(Duration.ofDays(1));
+            UUID today = service.open(admin, queueId).id();
+            CLOCK.advance(Duration.ofHours(5));
+
+            job.closeForgotten();
+
+            assertThat(events(yesterday)).hasSize(before);
+            assertThat(status(today)).isEqualTo("OPEN");
+            assertThat(service.closeIfForgotten(UUID.randomUUID())).isFalse();
         }
     }
 

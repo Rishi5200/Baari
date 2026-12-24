@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -205,12 +206,26 @@ class NotificationIT extends AbstractIntegrationTest {
      * Sends everything due, batch after batch. The planner's consumer group starts at the beginning
      * of the topic, so in a full build it first plans rows for the events of every earlier test
      * class; one batch may hold only those. A retried row is due again only after its backoff, so
-     * draining never makes extra attempts.
+     * draining never makes extra attempts. An empty batch is not the end: the planner locks a row it
+     * plans again for a moment, and the dispatcher passes over locked rows.
      */
     private void dispatchAll() {
-        while (dispatcher.dispatchDue() > 0) {
-            // next batch
-        }
+        await().atMost(Duration.ofSeconds(30)).until(() -> {
+            while (dispatcher.dispatchDue() > 0) {
+                // next batch
+            }
+            return dueRows() == 0;
+        });
+    }
+
+    private int dueRows() {
+        return jdbc.sql("""
+                        SELECT count(*) FROM notification
+                         WHERE channel = 'TEST' AND status = 'PENDING' AND next_attempt_at <= ?
+                        """)
+                .param(OffsetDateTime.now(ZoneOffset.UTC))
+                .query(Integer.class)
+                .single();
     }
 
     private void awaitPlanned(UUID tokenId, String kind) {
@@ -365,6 +380,33 @@ class NotificationIT extends AbstractIntegrationTest {
         dispatchAll();
 
         assertThat(channel.sentTo(waiting.tokenId())).anyMatch(t -> t.contains("queue has closed"));
+    }
+
+    /** The system closes a forgotten day in the night, long after the patient went home. */
+    @Test
+    void nobodyIsToldWhenTheSystemClosesAForgottenDay() {
+        IssuedToken waiting = walkIn();
+        UUID dayId = days.today(admin, queue).orElseThrow().id();
+        jdbc.sql("UPDATE queue_day SET service_date = service_date - 2 WHERE id = ?")
+                .param(dayId)
+                .update();
+
+        assertThat(days.closeIfForgotten(dayId)).isTrue();
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> closingWasPlanned(dayId));
+        assertThat(rows(waiting.tokenId(), "QUEUE_CLOSED")).isZero();
+    }
+
+    private boolean closingWasPlanned(UUID dayId) {
+        return jdbc.sql("""
+                        SELECT count(*) FROM processed_event p JOIN outbox_event o ON o.id = p.event_id
+                         WHERE p.consumer = ? AND o.aggregate_id = ? AND o.event_type = 'QueueDayClosed'
+                        """)
+                        .param(planner.consumerName())
+                        .param(dayId)
+                        .query(Integer.class)
+                        .single()
+                == 1;
     }
 
     @Test

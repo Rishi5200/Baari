@@ -1,7 +1,9 @@
 package com.baari.queue.internal;
 
+import com.baari.queue.QueueDayStatus;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface QueueDayRepository extends JpaRepository<QueueDayEntity, UUID> {
 
     Optional<QueueDayEntity> findByQueueIdAndServiceDate(UUID queueId, LocalDate serviceDate);
+
+    List<QueueDayEntity> findByStatusNotAndServiceDateLessThan(QueueDayStatus status, LocalDate before);
 
     /**
      * Loads the day and takes its row lock until the transaction ends ({@code FOR NO KEY UPDATE} on

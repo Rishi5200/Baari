@@ -1,5 +1,6 @@
 package com.baari.queue;
 
+import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueInfo;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.Ids;
@@ -15,8 +16,11 @@ import com.baari.queue.internal.QueueDaySql;
 import com.baari.queue.internal.TokenEntity;
 import com.baari.queue.internal.TokenRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +39,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class QueueDayService {
 
+    /** How long after midnight a day may still be finished before it counts as forgotten. */
+    static final Duration AFTER_MIDNIGHT = Duration.ofHours(3);
+
     private final QueueAccess access;
+    private final QueueDirectory directory;
     private final QueueDayRepository days;
     private final QueueDaySql daySql;
     private final TokenRepository tokens;
@@ -44,12 +52,14 @@ public class QueueDayService {
 
     QueueDayService(
             QueueAccess access,
+            QueueDirectory directory,
             QueueDayRepository days,
             QueueDaySql daySql,
             TokenRepository tokens,
             EventLog events,
             Clock clock) {
         this.access = access;
+        this.directory = directory;
         this.days = days;
         this.daySql = daySql;
         this.tokens = tokens;
@@ -141,6 +151,33 @@ public class QueueDayService {
         if (day.getStatus() == QueueDayStatus.CLOSED) {
             return day.toView();
         }
+        close(day, ActorType.STAFF, caller.userId());
+        return day.toView();
+    }
+
+    /**
+     * Closes a day nobody closed, in the same way, once it is over in the clinic's time zone. The
+     * {@link #AFTER_MIDNIGHT} hours leave a clinic that works late time to finish. False if there is
+     * nothing to do.
+     */
+    @Transactional
+    public boolean closeIfForgotten(UUID queueDayId) {
+        QueueDayEntity day = days.lockById(queueDayId).orElse(null);
+        if (day == null || day.getStatus() == QueueDayStatus.CLOSED) {
+            return false;
+        }
+        ZoneId zone = directory.find(day.getQueueId()).map(QueueInfo::timezone).orElse(ZoneOffset.UTC);
+        LocalDate workingDate =
+                clock.instant().minus(AFTER_MIDNIGHT).atZone(zone).toLocalDate();
+        if (!day.getServiceDate().isBefore(workingDate)) {
+            return false;
+        }
+        close(day, ActorType.SYSTEM, null);
+        return true;
+    }
+
+    /** The caller holds the day's lock and has checked that it is not closed yet. */
+    private void close(QueueDayEntity day, ActorType actor, UUID actorId) {
         Instant now = clock.instant();
         int expired = 0;
         int autoCompleted = 0;
@@ -158,8 +195,8 @@ public class QueueDayService {
                     day,
                     token.getId(),
                     type,
-                    ActorType.STAFF,
-                    caller.userId(),
+                    actor,
+                    actorId,
                     now,
                     Map.of("from", before.name(), "to", token.getStatus().name(), "flags", token.getFlags()));
         }
@@ -168,13 +205,19 @@ public class QueueDayService {
                 day,
                 null,
                 EventType.DAY_CLOSED,
-                ActorType.STAFF,
-                caller.userId(),
+                actor,
+                actorId,
                 now,
                 Map.of("expired", expired, "autoCompleted", autoCompleted));
-        events.publish(
-                new QueueDayClosed(Ids.newId(), now, day.getClinicId(), day.getId(), seq, expired, autoCompleted));
-        return day.toView();
+        events.publish(new QueueDayClosed(
+                Ids.newId(),
+                now,
+                day.getClinicId(),
+                day.getId(),
+                seq,
+                expired,
+                autoCompleted,
+                actor == ActorType.SYSTEM));
     }
 
     private QueueDayEntity lockToday(StaffPrincipal caller, UUID queueId) {
