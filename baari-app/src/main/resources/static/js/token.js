@@ -43,7 +43,9 @@
     byId('serving').textContent = view.nowServing.length ? view.nowServing.join(', ') : T.nobody;
     byId('closed').hidden = view.queueStatus !== 'CLOSED';
     byId('paused').hidden = view.queueStatus !== 'PAUSED';
-    byId('cancel-form').hidden = view.status !== 'WAITING' && view.status !== 'CALLED';
+    const open = view.status === 'WAITING' || view.status === 'CALLED';
+    byId('cancel-form').hidden = !open;
+    if (byId('telegram')) { byId('telegram').hidden = !open; }
 
     const called = view.status === 'CALLED';
     byId('called').hidden = !called;

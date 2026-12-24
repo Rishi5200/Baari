@@ -33,6 +33,13 @@
        th:text="${#lists.isEmpty(view.nowServing())} ? #{token.nobody} : ${#strings.listJoin(view.nowServing(), ', ')}">A-012</p>
   </section>
 
+  <div id="telegram" class="telegram" th:if="${telegramBot != null}"
+       th:hidden="${view.status().name() != 'WAITING' and view.status().name() != 'CALLED'}">
+    <a class="button" target="_blank" rel="noopener noreferrer"
+       th:href="@{https://t.me/{bot}(bot=${telegramBot},start=${publicCode})}" th:text="#{token.telegram}">Get alerts on Telegram</a>
+    <p class="muted small" th:text="#{token.telegram.note}">Telegram opens; press Start there.</p>
+  </div>
+
   <form method="post" id="cancel-form" th:attr="action=@{/t/{c}/cancel(c=${publicCode})}"
         th:hidden="${view.status().name() != 'WAITING' and view.status().name() != 'CALLED'}">
     <button type="submit" class="secondary" id="cancel" th:text="#{token.cancel}">Cancel my token</button>

@@ -17,6 +17,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -123,7 +124,19 @@ class NotificationPlanner {
         }
     }
 
+    /**
+     * For a patient who has only now linked a channel: a "come back" that was due before the link, or
+     * is due shortly before the doctor starts, would otherwise wait for the next change in the queue.
+     */
+    void planNearTurnFor(UUID queueDayId, UUID tokenId) {
+        planNearTurn(queueDayId, tokenId::equals);
+    }
+
     private void planNearTurn(UUID queueDayId) {
+        planNearTurn(queueDayId, tokenId -> true);
+    }
+
+    private void planNearTurn(UUID queueDayId, Predicate<UUID> wanted) {
         queues.queueIdOfDay(queueDayId).ifPresent(queueId -> {
             int ahead = directory
                     .find(queueId)
@@ -138,7 +151,7 @@ class NotificationPlanner {
                     .filter(at -> at.isAfter(now))
                     .orElse(now);
             estimates.forEach((tokenId, estimate) -> {
-                if (estimate.position() <= ahead) {
+                if (estimate.position() <= ahead && wanted.test(tokenId)) {
                     planFor(tokenId, NotificationKind.NEAR_TURN, due);
                 }
             });

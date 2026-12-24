@@ -225,6 +225,7 @@ class LivePagesIT extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("A-001")))
                 .andExpect(content().string(containsString("Waiting")))
                 .andExpect(content().string(containsString("/stream")))
+                .andExpect(content().string(not(containsString("t.me")))) // no bot configured
                 .andExpect(header().doesNotExist("Set-Cookie"));
     }
 

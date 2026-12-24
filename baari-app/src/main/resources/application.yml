@@ -55,6 +55,8 @@ baari:
     notify-ahead-count: 3 # (*) told to come back when at position 3 or better
     log-enabled: true # the log channel; the real channels need their own settings
     max-attempts: 5
+    telegram: # ADR 0022; off without a token
+      token: ${BAARI_TELEGRAM_TOKEN:} # from @BotFather; a secret, never commit it
   ml: # PLAN §8.6, §14
     min-training-samples: 300 # finished consultations a clinic needs before a model is trained
     train-hour: 2 # nightly training at 02:30 clinic time

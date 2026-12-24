@@ -12,10 +12,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -33,7 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * after {@code maxAttempts} tries. A "come back" message for a patient who is no longer waiting, or
  * a "your turn" message for one who is no longer called, is SKIPPED: it would only confuse them.
  * The external send happens while the row is locked; with one send per row and a short timeout in
- * each channel that is acceptable for now (ADR 0011).
+ * each channel that is acceptable for now (ADR 0011). When a channel turns out to be unreachable, the
+ * rest of its batch is left for the next run, so the locks are not held through one timeout per row.
  */
 @Component
 class NotificationDispatcher {
@@ -52,6 +56,7 @@ class NotificationDispatcher {
     private final NotificationProperties props;
     private final MeterRegistry meters;
     private final Clock clock;
+    private final AtomicBoolean running = new AtomicBoolean();
 
     NotificationDispatcher(
             JdbcClient jdbc,
@@ -76,13 +81,24 @@ class NotificationDispatcher {
 
     private record Due(UUID id, UUID tokenId, String kind, String channel, int attempts) {}
 
+    /**
+     * Runs on a thread of its own: the scheduler has one thread for all fixed-delay jobs, and a slow
+     * messaging service must not hold up the outbox relay (ADR 0022). Never two runs at a time.
+     */
     @Scheduled(fixedDelayString = "${baari.notifications.dispatch-delay-ms:2000}")
     void dispatch() {
-        try {
-            dispatchDue();
-        } catch (RuntimeException e) {
-            log.warn("Notification dispatch run failed: {}", e.toString());
+        if (!running.compareAndSet(false, true)) {
+            return;
         }
+        Thread.ofVirtual().name("notification-dispatch").start(() -> {
+            try {
+                dispatchDue();
+            } catch (RuntimeException e) {
+                log.warn("Notification dispatch run failed: {}", e.toString());
+            } finally {
+                running.set(false);
+            }
+        });
     }
 
     /** Handles one batch of due notifications and returns how many it looked at. */
@@ -109,13 +125,19 @@ class NotificationDispatcher {
                             rs.getString("channel"),
                             rs.getInt("attempts")))
                     .list();
-            due.forEach(this::handle);
+            Set<String> unreachable = new HashSet<>();
+            for (Due n : due) {
+                if (!unreachable.contains(n.channel()) && !handle(n)) {
+                    unreachable.add(n.channel());
+                }
+            }
             return due.size();
         });
         return handled == null ? 0 : handled;
     }
 
-    private void handle(Due n) {
+    /** Returns false when the channel itself could not be reached. */
+    private boolean handle(Due n) {
         NotificationKind kind = NotificationKind.valueOf(n.kind());
         Optional<TokenAlertView> view = queues.alertView(n.tokenId());
         Optional<NotificationChannel> channel =
@@ -123,7 +145,7 @@ class NotificationDispatcher {
         if (view.isEmpty() || channel.isEmpty() || !stillTrue(kind, view.get().status())) {
             finish(n.id(), "SKIPPED", n.attempts(), null);
             count(kind, n.channel(), "skipped");
-            return;
+            return true;
         }
         try {
             channel.get()
@@ -132,6 +154,7 @@ class NotificationDispatcher {
                             text(kind, view.get(), view.get().language().locale()));
             finish(n.id(), "SENT", n.attempts() + 1, null);
             count(kind, n.channel(), "sent");
+            return true;
         } catch (RuntimeException e) {
             int attempts = n.attempts() + 1;
             log.warn("Notification {} via {} failed (attempt {}): {}", n.id(), n.channel(), attempts, e.toString());
@@ -142,6 +165,7 @@ class NotificationDispatcher {
                 retryLater(n.id(), attempts, e.toString());
                 count(kind, n.channel(), "retry");
             }
+            return !(e instanceof ChannelUnavailableException);
         }
     }
 

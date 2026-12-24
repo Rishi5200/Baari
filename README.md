@@ -220,14 +220,19 @@ network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied
 | Tests | JUnit 5, AssertJ, Testcontainers 2 (PostgreSQL, Redis, Kafka), Spring Modulith `verify()`, k6 |
 | Ops | Docker (layered jar, non-root), Compose, Caddy, Prometheus, Grafana, GitHub Actions, Dependabot |
 
+Telegram alerts (optional): patients tap "Get alerts on Telegram" on their token page and are told when
+to come back and when it is their turn. Create a bot with @BotFather and set `BAARI_TELEGRAM_TOKEN`; no
+public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md)).
+
 Privacy:
 - Phone numbers are encrypted at rest with AES-256-GCM and looked up by an HMAC.
-- Names and phones are purged after 30 days.
+- Telegram chat ids are encrypted too, and are stored only if the patient asks for alerts.
+- Names, phones and chat ids are purged after 30 days.
 - Logs never contain patient data.
 
 ## Future work
 
-- **Telegram and SMS alerts.** The notification pipeline is built and tested; the real channels are next.
+- **SMS alerts.** The channel is a stub: Indian providers require each message template to be registered first.
 - **A real-clinic pilot,** to retrain on real data and publish the real accuracy numbers.
 - **Learning how late each doctor usually starts,** on top of the weekly hours.
 - **WhatsApp notifications, appointments mixed with walk-ins, and ABDM Scan & Share** for patient
