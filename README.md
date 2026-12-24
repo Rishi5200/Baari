@@ -1,26 +1,35 @@
-# Baari: a clinic queue that tells patients when their turn will come
+<div align="center">
 
-> *Baari* is Hindi for "turn", as in *meri baari kab aayegi?* ("when will my turn come?").
+# Baari
 
-In many Indian clinics, patients wait one to two hours for a five-minute consultation without any idea
-when they will be called. They cannot step out, because missing the call means starting over.
+**A clinic queue that tells patients when their turn will come**
 
-With Baari, a patient **scans a QR code at the clinic, gets a token, and watches a live, honest
-estimate of the wait on their phone**: "your turn in about 20 to 30 min". Reception and doctors run
-the queue from a simple web console, and a TV in the waiting room shows who is being served. The
-estimate comes from the clinic's own history and is checked against what actually happened.
+[![CI](https://github.com/Rishi5200/Baari/actions/workflows/ci.yml/badge.svg)](https://github.com/Rishi5200/Baari/actions/workflows/ci.yml)
 
-Built as a portfolio project for Java backend roles: Java 21, Spring Boot 4, PostgreSQL, Redis, Kafka.
+Java 21 · Spring Boot 4 · PostgreSQL · Redis · Kafka
 
-| | |
+[**See it**](#see-it) · [**How it works**](#how-it-works) · [**Accuracy**](#how-accurate-is-the-estimate) · [**Tests**](#what-the-tests-prove) · [**Run it**](#run-it-locally-3-commands)
+
+<img src="docs/images/journey.png" width="860" alt="A patient joins on their phone, gets a token, watches the wait shrink while the waiting-room TV moves on, and is called">
+
+</div>
+
+In many Indian clinics, patients wait one to two hours for a five-minute consultation without knowing
+when they will be called. With Baari they scan a QR code, get a token and watch a live, honest estimate
+on their phone, so they can step out and come back in time.
+
+*Baari* is Hindi for "turn", as in *meri baari kab aayegi?* ("when will my turn come?").
+
+## See it
+
+| Reception runs the whole queue from one page | Patients follow it in English or Hindi |
 |---|---|
-| **Live demo** | *to be added once deployed* (simulated reception and doctor keep the demo queue moving) |
-| **Run it yourself** | [3 commands](#run-it-locally-3-commands) |
-| **ETA accuracy** | [table below](#how-accurate-is-the-estimate), full report in [`docs/eta-evaluation.md`](docs/eta-evaluation.md) |
+| <img src="docs/images/reception.png" alt="Reception page: call next, add a walk-in, and the expected time of every waiting patient"> | <img src="docs/images/languages.png" alt="The same token page on two phones, in English and in Hindi"> |
 
----
+<sub>Real screens of the demo clinic, with made-up patients. The demo runs at three times real speed.</sub>
 
-## What it does
+<details>
+<summary><b>Everything each person can do</b></summary>
 
 - **Patients** scan a QR code (no app, no login), see the wait to expect before joining, get a token
   like `A-017`, and follow their position and a wait range that updates live. They can cancel. Pages
@@ -37,7 +46,30 @@ Built as a portfolio project for Java backend roles: Java 21, Spring Boot 4, Pos
 - **Every staff user**, the platform admin included, can change their own password; their other
   sessions are logged out.
 
-## Architecture
+</details>
+
+## What makes it interesting
+
+- **Honest wait times.** A range learned from the clinic's own history, and scored against what really happened.
+- **No mix-ups.** 200 people joining at once get the numbers 1 to 200. Two doctors never call the same patient.
+- **Nothing gets lost.** If Kafka goes down, events wait in PostgreSQL and are delivered when it is back.
+- **Live everywhere.** A call on one server reaches phones and TVs connected to another.
+- **Private.** Phone numbers are encrypted, and patient details are deleted after 30 days.
+
+## How it works
+
+```mermaid
+flowchart LR
+    P[Patient phone] & R[Reception and doctor] & TV[Waiting-room TV] <--> C[Caddy]
+    C <--> A1[Baari server 1] & A2[Baari server 2]
+    A1 & A2 <--> PG[(PostgreSQL)] & RD[(Redis)] & K[(Kafka)]
+```
+
+PostgreSQL holds the queue, Redis carries live updates between the servers, and Kafka delivers events for
+alerts and accuracy checks.
+
+<details>
+<summary><b>Full architecture diagram</b></summary>
 
 ```mermaid
 flowchart LR
@@ -67,6 +99,11 @@ flowchart LR
     A1 & A2 <--> K[(Kafka<br/>queue events, DLT)]
 ```
 
+</details>
+
+<details>
+<summary><b>What happens when a patient is called</b></summary>
+
 One deployable application, split into [Spring Modulith](https://spring.io/projects/spring-modulith)
 modules (`clinic`, `identity`, `queue`, `eta`, `realtime`, `events`, `notification`, `web`) whose
 boundaries are verified by a test. `queue` never calls `eta` or `notification`; it publishes events.
@@ -81,7 +118,10 @@ A queue change goes through these steps:
 The two app instances in production exist to prove that step 5 works. A stream held on one instance
 receives a call made on the other, and CI checks this on every push.
 
-## Key design decisions
+</details>
+
+<details>
+<summary><b>Key design decisions, and why</b></summary>
 
 Each decision has an ADR in [`docs/adr/`](docs/adr):
 
@@ -98,7 +138,15 @@ Each decision has an ADR in [`docs/adr/`](docs/adr):
 | Two app instances behind Caddy, demo traffic from an external driver, first admin from the environment | Proves the fan-out on real instances; the app has no demo mode and no public setup page | [0015](docs/adr/0015-production-stack-and-demo-driver.md), [0016](docs/adr/0016-platform-admin-bootstrap.md) |
 | QR codes drawn as SVG from ZXing core, inline on the poster, a same-origin image on the TV | Sharp when printed, no change to the strict CSP, follows the rotating link | [0017](docs/adr/0017-qr-codes-as-svg-with-zxing-core.md) |
 
+</details>
+
 ## How accurate is the estimate?
+
+Replayed on 14 simulated clinic days, **67% of the ranges shown held the actual wait**, up from 44% with a
+flat 6 minutes per patient. The average error fell from 8.4 to 7.3 minutes.
+
+<details>
+<summary><b>All models compared, and what the numbers mean</b></summary>
 
 The estimate is the predicted wait until the consultation starts, shown as a range. The backtest
 replays 14 simulated clinic days through the real projection code. Each estimator only sees history
@@ -125,7 +173,14 @@ Interpretation:
 - **All estimates still lean short**; doctors who start late are one reason, and that is not modelled.
   Full report: [`docs/eta-evaluation.md`](docs/eta-evaluation.md).
 
-## Concurrency guarantees, and the tests that prove them
+</details>
+
+## What the tests prove
+
+Race conditions are tested against a real PostgreSQL, with the competing requests started together on purpose.
+
+<details>
+<summary><b>Each guarantee and its test</b></summary>
 
 All of these are integration tests against real PostgreSQL in Testcontainers (no H2). The tests
 start the competing requests together on purpose (`Race` helper).
@@ -149,6 +204,8 @@ enforced by JaCoCo. Under load, a k6 test sent 300 patients joining and holding 
 staff called every 20 s: join p95 was 73 ms, there were no errors, and numbering was gap-free
 ([`load/`](load), ADR 0014).
 
+</details>
+
 ## Run it locally (3 commands)
 
 You need Docker with Compose. Ports 80 and 443 must be free.
@@ -158,6 +215,12 @@ git clone https://github.com/Rishi5200/Baari.git && cd Baari
 docker compose -f ops/docker-compose.prod.yml --env-file ops/demo.env up -d --build --wait
 open http://localhost/login     # Windows: start http://localhost/login · Linux: xdg-open
 ```
+
+Then join as a patient at http://localhost/j/sharma-clinic/dr-sharma, or log in as `reception` to run the queue.
+Passwords are in [`application-dev.yml`](baari-app/src/main/resources/application-dev.yml).
+
+<details>
+<summary><b>More to try, phones on your Wi-Fi, and stopping it</b></summary>
 
 This starts the production stack with a seeded demo clinic and a simulated reception desk that keeps
 the "Dr. Sharma" queue moving (3x real speed):
@@ -184,7 +247,10 @@ browser. The demo logins are public, so do this only on a network you trust.
 
 Stop it with `docker compose -f ops/docker-compose.prod.yml --env-file ops/demo.env down -v`.
 
-### Development
+</details>
+
+<details>
+<summary><b>Development</b></summary>
 
 ```bash
 docker compose -f ops/docker-compose.yml up -d                              # postgres, redis, kafka, prometheus, grafana
@@ -195,7 +261,10 @@ docker compose -f ops/docker-compose.yml up -d                              # po
 More commands, including the simulator, backtest and load test, are in [`docs/COMMANDS.md`](docs/COMMANDS.md).
 Grafana runs at http://localhost:3000 with the provisioned "Baari overview" dashboard.
 
-### Deploying
+</details>
+
+<details>
+<summary><b>Deploying on a server</b></summary>
 
 To deploy on one VM with a domain:
 1. Copy [`ops/prod.env.example`](ops/prod.env.example) to `ops/.env` and fill in the domain, the
@@ -208,7 +277,21 @@ To deploy on one VM with a domain:
 Caddy gets the HTTPS certificate. Only Caddy publishes ports; the actuator stays on the internal
 network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied off the machine.
 
-## Tech stack
+</details>
+
+<details>
+<summary><b>Telegram alerts</b></summary>
+
+Telegram alerts (optional): patients tap "Get alerts on Telegram" on their token page and are told when
+to come back and when it is their turn. Create a bot with @BotFather and set `BAARI_TELEGRAM_TOKEN`; no
+public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md)).
+
+</details>
+
+## More
+
+<details>
+<summary><b>Tech stack</b></summary>
 
 | | |
 |---|---|
@@ -220,20 +303,25 @@ network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied
 | Tests | JUnit 5, AssertJ, Testcontainers 2 (PostgreSQL, Redis, Kafka), Spring Modulith `verify()`, k6 |
 | Ops | Docker (layered jar, non-root), Compose, Caddy, Prometheus, Grafana, GitHub Actions, Dependabot |
 
-Telegram alerts (optional): patients tap "Get alerts on Telegram" on their token page and are told when
-to come back and when it is their turn. Create a bot with @BotFather and set `BAARI_TELEGRAM_TOKEN`; no
-public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md)).
+</details>
 
-Privacy:
+<details>
+<summary><b>Privacy</b></summary>
+
 - Phone numbers are encrypted at rest with AES-256-GCM and looked up by an HMAC.
 - Telegram chat ids are encrypted too, and are stored only if the patient asks for alerts.
 - Names, phones and chat ids are purged after 30 days.
 - Logs never contain patient data.
 
-## Future work
+</details>
+
+<details>
+<summary><b>Future work</b></summary>
 
 - **SMS alerts.** The channel is a stub: Indian providers require each message template to be registered first.
 - **A real-clinic pilot,** to retrain on real data and publish the real accuracy numbers.
 - **Learning how late each doctor usually starts,** on top of the weekly hours.
 - **WhatsApp notifications, appointments mixed with walk-ins, and ABDM Scan & Share** for patient
   registration with India's health ID.
+
+</details>

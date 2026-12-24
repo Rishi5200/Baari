@@ -3,7 +3,7 @@
 Update this file at the end of every work session.
 
 ## Current phase
-Phase 9 — Deploy & README: everything that can be done without a server is built and checked locally (2026-11-21). Open: the public deploy (needs a VM and a domain from the user) and the demo GIF/live link in the README. Phases 0 to 8 are complete and tagged; Phase 5 was finished last, on 2026-12-24, with the Telegram alerts.
+Phase 9 — Deploy & README: everything that can be done without a server is built and checked locally (2026-11-21). Open: the public deploy (needs a VM and a domain from the user) and the live link in the README. README visuals done on 2026-12-24: an animated patient journey and two screens in `docs/images/`, recorded from the demo; the long sections are folded. Phases 0 to 8 are complete and tagged; Phase 5 was finished last, on 2026-12-24, with the Telegram alerts.
 
 ## Phase 4 plan (all built, 2026-11-20)
 1. [x] Queue read models for ETA: `QueueLiveState`, `TokenLocator`, `ServiceSample`/`ServiceHistory` (queue module, no patient details); `EventLog.publish` also publishes the domain event in-process
@@ -175,7 +175,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Telegram alerts (2026-12-24, ADR 0022; the user chose polling over the planned webhook): button on the token page, `TelegramBot` (long polling, one poller through a Redis lease), `TelegramLinks`, `TelegramChannel`, sending on its own thread. Tests against `FakeTelegram`: `TelegramApiTest` (6), `TelegramIT` (8). Tried with a real bot and chat on 2026-12-24: the link, the near-turn and the called alert were all accepted by Telegram on the first attempt, 4 seconds after they were planned, and the user confirmed that both alerts arrived.
 
 ## Next
-1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.
+1. Phase 9 — public deploy: needs a VM and a domain from the user; then the live link in the README, tag `phase-9`.
 2. Phase 10 — pilot.
 3. Accuracy: estimates still lean short. Learning each doctor's usual late start is the next candidate (ADR 0020), once there is real data.
 
