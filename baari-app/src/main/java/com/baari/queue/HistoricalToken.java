@@ -10,7 +10,7 @@ import java.util.UUID;
  * (PLAN §8.6). No patient details. Times are null when the step never happened.
  *
  * @param doctorId the doctor who called or saw the patient; null if nobody did
- * @param autoClosed the consultation was closed by the end-of-day job, so its end time is not real
+ * @param autoClosed the consultation was closed when the day was closed, so its end time is not real
  */
 public record HistoricalToken(
         UUID id,

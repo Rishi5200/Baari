@@ -45,6 +45,7 @@ class PatientPages {
     private final TokenActionService actions;
 
     private final EtaService eta;
+    private final ProblemText problemText;
 
     /** A person needs at least this long to fill in the join form (PLAN §9.3). */
     static final long MIN_FILL_MILLIS = 1500;
@@ -52,7 +53,13 @@ class PatientPages {
     private final Clock clock;
 
     PatientPages(
-            QueueQueryService queries, TokenService tokens, TokenActionService actions, EtaService eta, Clock clock) {
+            QueueQueryService queries,
+            TokenService tokens,
+            TokenActionService actions,
+            EtaService eta,
+            ProblemText problemText,
+            Clock clock) {
+        this.problemText = problemText;
         this.clock = clock;
         this.eta = eta;
         this.queries = queries;
@@ -114,7 +121,7 @@ class PatientPages {
             return "redirect:/t/" + issued.publicCode();
         } catch (DomainException e) {
             // Paused, closed, full, already in the queue, bad phone number: tell the patient on the form.
-            model.addAttribute("formError", e.getMessage());
+            model.addAttribute("formError", problemText.of(e, locale));
         } catch (ConstraintViolationException e) {
             model.addAttribute("formErrorKey", "join.error.invalid");
         }

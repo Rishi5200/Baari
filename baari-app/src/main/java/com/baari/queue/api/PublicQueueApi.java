@@ -93,23 +93,13 @@ class PublicQueueApi {
         }
     }
 
-    /** @param eta always null until the ETA work in Phase 4 */
+    /** The wait estimate is not here: it is on the token page and its stream, which the code opens. */
     record JoinResponse(
-            String publicCode,
-            String displayCode,
-            TokenStatus status,
-            Priority priority,
-            Integer position,
-            Object eta) {
+            String publicCode, String displayCode, TokenStatus status, Priority priority, Integer position) {
 
         static JoinResponse of(IssuedToken issued) {
             return new JoinResponse(
-                    issued.publicCode(),
-                    issued.displayCode(),
-                    issued.status(),
-                    issued.priority(),
-                    issued.position(),
-                    null);
+                    issued.publicCode(), issued.displayCode(), issued.status(), issued.priority(), issued.position());
         }
     }
 }

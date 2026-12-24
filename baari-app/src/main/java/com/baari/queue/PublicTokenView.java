@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * The patient's own token page (PLAN §2.2 screen 2). No name, phone or ids: whoever has the link
- * sees this, so it holds only what the patient needs. ETA arrives in Phase 4.
+ * sees this, so it holds only what the patient needs. The {@code eta} module adds the wait
+ * estimate.
  *
  * @param position 1 = called next; null unless WAITING
  * @param peopleAhead waiting patients who will be called first; null unless WAITING

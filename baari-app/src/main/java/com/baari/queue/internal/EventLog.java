@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Writes the two records every queue change leaves behind (PLAN §4, §11.2), inside the caller's
  * transaction: a {@code token_event} row (audit trail, with the day's next sequence number) and an
- * {@code outbox_event} row (relayed to Kafka from Phase 5). Because both commit or roll back with
+ * {@code outbox_event} row (relayed to Kafka by the events module). Because both commit or roll back with
  * the change itself, an event is never lost or published for a change that didn't happen.
  *
  * <p>Only ids, statuses and counts go into event data; never names or phone numbers.
@@ -94,8 +94,7 @@ public class EventLog {
                 .param("payload", json.writeValueAsString(event))
                 .param("createdAt", Sql.timestamptz(event.occurredAt()))
                 .update();
-        // The same event, in-process, for listeners that must react after commit (for example ETA
-        // statistics). Until Kafka consumers exist (Phase 5) this is how other modules learn of it.
+        // The same event, in-process, for listeners in this instance that react right after the commit.
         publisher.publishEvent(event);
     }
 }

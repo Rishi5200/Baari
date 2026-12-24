@@ -3,6 +3,7 @@ package com.baari.web;
 import com.baari.common.DomainException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
+import java.util.Locale;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -19,9 +20,15 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class WebErrorAdvice {
 
+    private final ProblemText problemText;
+
+    WebErrorAdvice(ProblemText problemText) {
+        this.problemText = problemText;
+    }
+
     @ExceptionHandler(DomainException.class)
-    String handleDomain(DomainException ex, HttpServletResponse response, Model model) {
-        return errorPage(ex.status(), ex.getMessage(), response, model);
+    String handleDomain(DomainException ex, Locale locale, HttpServletResponse response, Model model) {
+        return errorPage(ex.status(), problemText.of(ex, locale), response, model);
     }
 
     /** Service-level Bean Validation that the form validation didn't catch first. */

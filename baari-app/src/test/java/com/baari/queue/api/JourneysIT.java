@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +58,30 @@ class JourneysIT extends QueueApiTestSupport {
         publicPost(url, body).andExpect(status().isBadRequest());
     }
 
+    /** What the console does when a press of "Call next" gets no answer: the same key again. */
+    @Test
+    void callNextWithTheSameIdempotencyKeyAnswersWithTheSamePatient() throws Exception {
+        openDay(single);
+        walkIn(single, "First", "NORMAL");
+        walkIn(single, "Second", "NORMAL");
+        UUID press = UUID.randomUUID();
+
+        callNext(press)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayCode").value("A-001"));
+        callNext(press)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayCode").value("A-001"));
+        callNext(UUID.randomUUID()).andExpect(jsonPath("$.displayCode").value("A-002"));
+    }
+
+    private ResultActions callNext(UUID idempotencyKey) throws Exception {
+        return mvc.perform(post("/api/staff/queues/" + single + "/call-next")
+                .with(as(receptionist))
+                .with(csrf())
+                .header("Idempotency-Key", idempotencyKey.toString()));
+    }
+
     /** J1: a patient scans, joins, watches the line move, is called and served. */
     @Test
     void j1PatientJoinsAndIsServed() throws Exception {
@@ -83,7 +108,6 @@ class JourneysIT extends QueueApiTestSupport {
                 .andExpect(jsonPath("$.displayCode").value("A-004"))
                 .andExpect(jsonPath("$.status").value("WAITING"))
                 .andExpect(jsonPath("$.position").value(4))
-                .andExpect(jsonPath("$.eta").value(nullValue()))
                 .andExpect(jsonPath("$.publicCode", matchesPattern("[0-9A-Za-z]{22}")));
         String code = read(joined, "$.publicCode");
         token(code)

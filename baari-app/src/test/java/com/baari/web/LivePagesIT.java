@@ -279,6 +279,21 @@ class LivePagesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void errorsOnTheHindiFormAreInHindi() throws Exception {
+        days.open(receptionist, queueId);
+        joinRedirect("Asha", "9876543210", UUID.randomUUID());
+
+        mvc.perform(joinRequest("Asha", "12345", UUID.randomUUID()).param("lang", "hi"))
+                .andExpect(content().string(containsString("कृपया सही 10 अंकों का मोबाइल नंबर लिखें")))
+                .andExpect(content().string(not(containsString("Enter a valid"))));
+        mvc.perform(joinRequest("Asha", "9876543210", UUID.randomUUID()).param("lang", "hi"))
+                .andExpect(content().string(containsString("आपके पास पहले से टोकन A-001 है")));
+        mvc.perform(get("/t/doesnotexist0000000000").param("lang", "hi"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("यह पेज या टोकन नहीं मिला")));
+    }
+
+    @Test
     void aSecondTokenForTheSamePhoneIsRefusedOnTheForm() throws Exception {
         days.open(receptionist, queueId);
         joinRedirect("Asha", "9876543210", UUID.randomUUID());

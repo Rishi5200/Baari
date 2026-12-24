@@ -52,7 +52,7 @@ class PredictionLog {
     private final Clock clock;
     private final MeterRegistry meters;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-    /** One lane per queue day, so a day's work runs in order. */
+    /** One lane per queue, so a queue's work runs in order. */
     private final Map<UUID, Lane> lanes = new ConcurrentHashMap<>();
 
     PredictionLog(EtaService eta, JdbcClient jdbc, Clock clock, MeterRegistry meters) {
@@ -64,12 +64,15 @@ class PredictionLog {
 
     /** The pending work of one queue. Everything that touches the fields holds the lane's lock. */
     private final class Lane {
-        private UUID queueId;
+        private final UUID queueId;
         private boolean running;
         private boolean projectionPending;
 
-        synchronized void requestProjection(UUID queueId) {
+        private Lane(UUID queueId) {
             this.queueId = queueId;
+        }
+
+        synchronized void requestProjection() {
             projectionPending = true;
             start();
         }
@@ -88,17 +91,15 @@ class PredictionLog {
         /** Runs the pending projection until there is none. */
         private void drain() {
             while (true) {
-                UUID queue;
                 synchronized (this) {
                     if (!projectionPending) {
                         running = false;
                         return;
                     }
                     projectionPending = false;
-                    queue = queueId;
                 }
                 try {
-                    logPredictions(queue);
+                    logPredictions(queueId);
                 } catch (RuntimeException e) {
                     log.warn("ETA prediction log failed for queue {}", queueId, e);
                 }
@@ -108,7 +109,7 @@ class PredictionLog {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onQueueChanged(QueueChanged event) {
-        lane(event.queueDayId()).requestProjection(event.queueId());
+        lane(event.queueId()).requestProjection();
     }
 
     /** Test hook: waits until every queue's pending predictions have been logged. */
@@ -133,8 +134,8 @@ class PredictionLog {
         executor.shutdownNow();
     }
 
-    private Lane lane(UUID queueDayId) {
-        return lanes.computeIfAbsent(queueDayId, id -> new Lane());
+    private Lane lane(UUID queueId) {
+        return lanes.computeIfAbsent(queueId, Lane::new);
     }
 
     private void logPredictions(UUID queueId) {

@@ -8,12 +8,17 @@ this phase: the last-admin guard and locking down `/actuator/prometheus`.
 
 ## Decisions
 1. **Per-IP rate limits in a servlet filter** (`RateLimitFilter`, Bucket4j with buckets in Redis, so
-   all instances share them): join 10/min, token page 60/min, staff login 10/min. Over the limit:
+   all instances share them): join 30/min, token page 600/min, staff login 10/min. Over the limit:
    429 with `Retry-After` (an RFC 9457 body under `/api`). The filter runs before Spring Security so
    the login POST is counted before the password is checked, and after the forwarded-header filter so
    behind Caddy the address is the client's. If Redis is unreachable the request is let through:
    the limiter must not take the queue down. Tests switch the filter off (all test requests share one
    address); `RateLimitIT` switches it on with small limits.
+   The first limits were 10 joins and 60 page views a minute. They were raised on 2026-12-24, because
+   an address is not a person: a whole waiting room shares the clinic's Wi-Fi, and mobile networks put
+   thousands of phones behind one address. With 60 views, thirty patients reloading twice locked each
+   other out. The limits now only stop floods; one person is held back by the per-phone limit (2)
+   and a queue by its limit of open tokens.
 2. **Per-phone limit as a business rule**, not in the filter: a phone may join one queue by QR at most
    `max-joins-per-phone` (3) times a day, counted in the database under the day's row lock, so it
    holds across instances and races. Reception walk-ins are not limited. 429 `too-many-joins`.
@@ -58,6 +63,8 @@ this phase: the last-admin guard and locking down `/actuator/prometheus`.
 ## Consequences
 - In production the app relies on Caddy to overwrite `X-Forwarded-For`; the app port must never be
   exposed directly, or a client could choose its own address for the rate limits.
-- The QR image on the TV for rotating mode still needs a QR library (ZXing, to be approved); the
-  signing and checking of rotating links does not.
+- The QR image on the TV for rotating mode needs a QR library (added later, ADR 0017); the signing
+  and checking of rotating links does not.
+- Deleted names and phones stay in the nightly database backups until those are deleted too, 14 days
+  later.
 - Dev Prometheus now scrapes `host.docker.internal:8086`.
