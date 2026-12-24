@@ -33,6 +33,9 @@ psql "postgresql://baari:baari@localhost:5432/baari" -f load/verify-numbering.sq
 docker compose -f ops/docker-compose.prod.yml --env-file ops/demo.env up -d --build --wait
 sh ops/check-fanout.sh   # a stream on app1 must get a call made on app2
 
+# separate copy with private passwords, to share through a temporary public link (needs an ngrok token)
+sh ops/share/run.sh      # lists: start, link, stop, fresh, local
+
 # demo activity against any running app (password in BAARI_DRIVE_PASSWORD)
 java -cp baari-simulator/target/classes com.baari.simulator.SimulatorMain drive --base-url http://localhost --clinic sharma-clinic --queue dr-sharma --user reception --config sim/demo-clinic.json --speed 3
 ```

@@ -39,6 +39,14 @@ lets a stranger run the project with three commands.
    `ops/check-fanout.sh` (a stream held on app1 must receive a call made on app2), smoke checks
    through Caddy and a manual backup. Dependabot proposes weekly updates for Maven, Actions, the
    Dockerfile base images and the compose images, minor and patch grouped.
+8. **A shared copy for feedback (`ops/share`), apart from the local demo.** The local demo has public
+   logins and must not be reachable from the internet. `ops/share/run.sh` starts the same stack as its
+   own project (`baari-share`, own database) with random passwords and keys in a git-ignored file, no
+   Telegram bot, no backups and no port open to the network. An ngrok container gives it a temporary
+   https address (Cloudflare's quick tunnels do not support Server-Sent Events). Its Caddyfile takes
+   the visitor's address from the tunnel's `X-Forwarded-For`, read from the right, so each visitor
+   has their own rate limit and a made-up address does not help. `run.sh fresh` resets it, because
+   a visitor with the reception login can close the day.
 
 ## Consequences
 - The fan-out check uses the demo clinic's `general` queue and the doctor login, because the driver

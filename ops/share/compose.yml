@@ -1,0 +1,50 @@
+# A copy of the demo that is safe to show to others through a temporary public link (ADR 0015).
+# Same stack, but its own project and database, private passwords and keys, no Telegram bot, no
+# backups, and no port open to the network. The computer must stay on while it is shared.
+#
+#   sh ops/share/run.sh        shows what it can do: start, link, stop, fresh, local
+#
+# The first run writes ops/share/.env with random passwords (git ignores it). The public link needs
+# an ngrok account: paste its authtoken into that file.
+# Paths here are relative to ops/, the folder of the first compose file.
+name: baari-share
+
+x-private: &private
+  # The dev profile seeds the demo clinic. These replace every public value in application-dev.yml.
+  BAARI_DEVSEED_PLATFORMADMIN_PASSWORD: ${SHARE_PLATFORM_PASSWORD:?start it with ops/share/run.sh}
+  BAARI_DEVSEED_CLINICADMIN_PASSWORD: ${SHARE_ADMIN_PASSWORD:?start it with ops/share/run.sh}
+  BAARI_DEVSEED_DOCTOR_PASSWORD: ${SHARE_DOCTOR_PASSWORD:?start it with ops/share/run.sh}
+  BAARI_DEVSEED_RECEPTIONIST_PASSWORD: ${SHARE_RECEPTION_PASSWORD:?start it with ops/share/run.sh}
+  BAARI_DEVSEED_DISPLAYKEY: ${SHARE_DISPLAY_KEY:?start it with ops/share/run.sh}
+  BAARI_PRIVACY_DATAKEY: ${SHARE_DATA_KEY:?start it with ops/share/run.sh}
+  BAARI_PRIVACY_PHONEPEPPER: ${SHARE_PHONE_PEPPER:?start it with ops/share/run.sh}
+  LOGGING_LEVEL_COM_BAARI: INFO
+
+services:
+  app1:
+    environment: *private
+  app2:
+    environment: *private
+
+  caddy:
+    # Only this computer can reach it directly; visitors come through ngrok.
+    ports: !override
+      - "127.0.0.1:8090:80"
+    volumes: !override
+      - ./share/Caddyfile:/etc/caddy/Caddyfile:ro
+
+  # Visitors' names have no business in backup files.
+  backup:
+    profiles: [never]
+
+  ngrok:
+    image: ngrok/ngrok:3
+    profiles: [tunnel]
+    restart: unless-stopped
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    # No inspector: it would keep what visitors type, passwords included.
+    command: [http, "caddy:80", --log=stdout, --inspect=false]
+    depends_on:
+      caddy:
+        condition: service_started

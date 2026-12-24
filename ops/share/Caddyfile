@@ -1,0 +1,30 @@
+# Like ops/Caddyfile, but behind ngrok. Requests arrive from the ngrok container, so the visitor's
+# address and "https" must be taken from the headers ngrok sets. Without this all visitors would count
+# as one address for the rate limits, and QR codes would show http links.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		# Read X-Forwarded-For from the right: the left part is whatever the visitor sent.
+		trusted_proxies_strict
+	}
+}
+
+:80 {
+	@compressible not path */stream
+	encode @compressible zstd gzip
+
+	# Keep the demo out of search engines.
+	header X-Robots-Tag "noindex, nofollow"
+
+	reverse_proxy app1:8080 app2:8080 {
+		lb_policy round_robin
+		health_uri /actuator/health/readiness
+		health_port 8086
+		health_interval 10s
+		flush_interval -1
+		header_up X-Forwarded-For {client_ip}
+	}
+
+	respond /actuator* 404
+}
