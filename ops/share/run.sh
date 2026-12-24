@@ -14,6 +14,11 @@ cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite container paths such as /tmp
 sh ops/share/setup.sh > /dev/null
 
+# Telegram alerts use the bot whose token is in ops/.env. Telegram lets only one running app read a
+# bot's messages, so start the normal demo without ops/.env while this copy runs.
+BAARI_TELEGRAM_TOKEN=$(sed -n 's/^BAARI_TELEGRAM_TOKEN=//p' ops/.env 2> /dev/null | tr -d '\r' || true)
+export BAARI_TELEGRAM_TOKEN
+
 compose() {
     docker compose -f ops/docker-compose.prod.yml -f ops/share/compose.yml --env-file ops/share/.env "$@"
 }

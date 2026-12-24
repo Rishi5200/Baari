@@ -42,7 +42,8 @@ lets a stranger run the project with three commands.
 8. **A shared copy for feedback (`ops/share`), apart from the local demo.** The local demo has public
    logins and must not be reachable from the internet. `ops/share/run.sh` starts the same stack as its
    own project (`baari-share`, own database) with random passwords and keys in a git-ignored file, no
-   Telegram bot, no backups and no port open to the network. An ngrok container gives it a temporary
+   backups and no port open to the network. It takes over the Telegram bot from `ops/.env`: a bot can
+   serve only one running stack, so the local demo runs without it meanwhile. An ngrok container gives it a temporary
    https address (Cloudflare's quick tunnels do not support Server-Sent Events). Its Caddyfile takes
    the visitor's address from the tunnel's `X-Forwarded-For`, read from the right, so each visitor
    has their own rate limit and a made-up address does not help. `run.sh fresh` resets it, because

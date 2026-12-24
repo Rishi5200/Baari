@@ -1,5 +1,5 @@
 # A copy of the demo that is safe to show to others through a temporary public link (ADR 0015).
-# Same stack, but its own project and database, private passwords and keys, no Telegram bot, no
+# Same stack, but its own project and database, private passwords and keys, no
 # backups, and no port open to the network. The computer must stay on while it is shared.
 #
 #   sh ops/share/run.sh        shows what it can do: start, link, stop, fresh, local
