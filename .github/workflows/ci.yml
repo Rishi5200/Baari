@@ -36,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       COMPOSE: docker compose -f ops/docker-compose.prod.yml --env-file ops/demo.env
+      # The check uses plain HTTP, and 443 is sometimes already taken on GitHub's machines.
+      BAARI_HTTPS_PORT: 8443
     steps:
       - uses: actions/checkout@v7
 

@@ -61,7 +61,7 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-      - "443:443"
+      - "${BAARI_HTTPS_PORT:-443}:443" # keep 443 on a real server; certificates depend on it
     environment:
       BAARI_SITE_ADDRESS: ${BAARI_SITE_ADDRESS:?set BAARI_SITE_ADDRESS in the env file}
     volumes:
