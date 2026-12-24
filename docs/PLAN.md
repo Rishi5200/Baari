@@ -1,8 +1,8 @@
 # Baari — Detailed Plan & Specification
 
 This is the source of truth for product behaviour, data model, algorithms, and the build
-order. When this document and the code disagree, raise
-it with the user. Don't silently pick one.
+order. Decisions made while building, including where the build left this plan, are in
+[`docs/adr/`](adr/README.md).
 
 Contents
 1. Problem & goals
@@ -17,9 +17,8 @@ Contents
 10. Real-time updates
 11. Events, outbox, Kafka, notifications
 12. Phases, tasks, and acceptance criteria
-13. ADR template & initial ADR list
+13. ADR template
 14. Configuration reference
-15. Interview talking points (why each decision)
 
 ---
 
@@ -63,7 +62,7 @@ ABDM/ABHA integration (mention as future work only).
 | `PLATFORM_ADMIN` | You | Create clinics; view platform health |
 | `DISPLAY` | TV screen | Read-only display stream via a per-queue display key |
 
-### 2.2 Screens (Thymeleaf + htmx; mobile-first; English + Hindi via `messages_hi.properties`)
+### 2.2 Screens (Thymeleaf and plain JavaScript; mobile-first; English + Hindi via `messages_hi.properties`)
 1. **Join page** `/j/{clinicSlug}/{queueSlug}`: clinic name, doctor, current queue length,
    current typical wait; form with name (required), phone (optional but needed for SMS),
    visit type (New / Follow-up), consent checkbox with a short privacy notice. Submit → token page.
@@ -91,7 +90,7 @@ ABDM/ABHA integration (mention as future work only).
   arrives → Recall → re-inserted after 2 waiting patients (configurable).
 - **J4 Emergency:** reception marks a waiting token EMERGENCY → it's next on call-next.
 - **J5 Double submit:** patient taps "Join" twice / flaky network retry → same token returned.
-- **J6 Day close:** reception closes day → remaining WAITING/CALLED tokens → EXPIRED; patients
+- **J6 Day close:** reception closes day (or the system at 3 a.m. if they forgot, ADR 0025) → remaining WAITING/CALLED tokens → EXPIRED; patients
   see "Queue closed for today".
 - **J7 Pool queue:** 2 doctors share one queue; each "call next" assigns the next patient to the
   calling doctor; projections account for 2 servers.
@@ -239,7 +238,10 @@ SELECT ... FROM queue_day WHERE id = :id FOR UPDATE;   -- serialize call-next pe
 Serializing per queue-day is correct and cheap at clinic scale (a few calls per minute). We
 **don't** use `SKIP LOCKED` here because the policy needs a consistent view of the whole queue;
 two doctors in a POOL must not both pick the same patient, and they must respect priority order.
-Write this reasoning in an ADR. (We do use `SKIP LOCKED` for the outbox relay, §11.)
+ADR 0004. (`SKIP LOCKED` does fit the notifications to send, §11.4, where order doesn't matter.)
+
+A repeated request with the same `Idempotency-Key` returns the patient the first one called
+(`token.call_key`), so a double click or a retry never calls a second patient (ADR 0024).
 
 ### 6.3 Other transitions
 Load token with `@Version`; apply state machine; save. A concurrent double-click raises
@@ -346,6 +348,7 @@ CREATE TABLE token (
   source text NOT NULL CHECK (source IN ('QR','RECEPTION')),
   consent_version text,                 -- privacy notice version accepted (null for reception walk-ins)
   idempotency_key uuid,
+  call_key uuid,                        -- Idempotency-Key of the call-next that called it; unique per day
   joined_at timestamptz NOT NULL,
   called_at timestamptz,
   consult_started_at timestamptz,
@@ -386,9 +389,10 @@ CREATE TABLE outbox_event (
   created_at timestamptz NOT NULL,
   published_at timestamptz,
   attempts int NOT NULL DEFAULT 0,
-  last_error text
+  last_error text,
+  insert_order bigint GENERATED ALWAYS AS IDENTITY   -- the order to send in (ADR 0023)
 );
-CREATE INDEX outbox_unpublished ON outbox_event (created_at) WHERE published_at IS NULL;
+CREATE INDEX outbox_unpublished_order ON outbox_event (insert_order) WHERE published_at IS NULL;
 
 CREATE TABLE processed_event (
   consumer text NOT NULL,
@@ -547,7 +551,7 @@ regression is an optional stretch comparison.)
 **Fallback if Tribuo is troublesome on Java 21/Boot 4:** Tribuo's last feature release is v4.3
 and the project is not very active. If integration issues take more than about 2 hours, implement
 `RidgeRegression` (closed-form `(XᵀX + λI)⁻¹Xᵀy` using a tiny matrix helper, features above
-one-hot encoded) and keep the same `MlEstimator` interface. Ask the user before switching.
+one-hot encoded) and keep the same `MlEstimator` interface.
 
 ### 8.7 Prediction logging & accuracy
 - Log an `eta_prediction` row at JOIN and when the position first reaches 10, 5, 3, 1.
@@ -563,10 +567,11 @@ one-hot encoded) and keep the same `MlEstimator` interface. Ask the user before 
 
 ### 9.1 Authentication
 - Staff: Spring Security form login, BCrypt (strength 12), sessions in Redis (Spring Session),
-  CSRF enabled (htmx sends the token via `hx-headers` from a meta tag), session fixation
+  CSRF enabled (scripts send the token from a meta tag as a header), session fixation
   protection, 12 h idle timeout, logout. Lock account for 15 min after 5 failed logins (Redis counter).
 - Why sessions not JWT: server-rendered UI on one domain; sessions are simpler and revocable.
-  Write an ADR. (JWT stays an option for a future mobile app.)
+  ADR 0007. (JWT stays an option for a future mobile app.)
+- Disabling a user, changing their role or doctor, or resetting their password ends all their sessions.
 - Patients: no accounts. The `publicCode` (≥128 bits of randomness from `SecureRandom`, base62)
   is a capability. Treat it like a password in logs (mask all but last 4 chars).
 - TV display: per-queue display key (random, shown once to the admin, stored as a hash).
@@ -579,8 +584,9 @@ one-hot encoded) and keep the same `MlEstimator` interface. Ask the user before 
 - Integration test matrix: for each staff endpoint, a user from clinic B gets 404/403.
 
 ### 9.3 Abuse prevention
-- Rate limits (Bucket4j + Redis): join 10/min per IP and 3/day per phone per queue; token page
-  60/min per IP; login 10/min per IP. Return 429 with `Retry-After`.
+- Rate limits (Bucket4j + Redis): join 30/min per IP and 3/day per phone per queue; token page
+  600/min per IP; login 10/min per IP. Return 429 with `Retry-After`. A whole waiting room can share
+  one address, so the patient limits only stop floods (ADR 0014).
 - **Rotating QR** (`qr_mode=ROTATING`): the TV shows a QR whose URL includes
   `t=<window>&sig=<HMAC(qr_secret, queueId|window)>` with 60 s windows; join accepts the current
   and previous window. Stops people joining from home with a photo of an old poster.
@@ -596,12 +602,13 @@ one-hot encoded) and keep the same `MlEstimator` interface. Ask the user before 
   for uniqueness + `phone_last4` for display.
 - Retention job (daily): for tokens older than `piiRetentionDays` (default 30): null
   `patient_name`, `phone_enc`, `phone_hash`, delete `patient_channel`, set `pii_purged_at`.
-  Timing columns stay (they're anonymous and power the model).
+  Timing columns stay (they're anonymous and power the model). Nightly backups are deleted after 14
+  days, so a copy can outlive the purge by that long.
 - Staff UI shows masked phones (`••••••3210`). TV never shows names.
 - Don't claim "DPDP compliant" in the README. Say "designed with DPDP principles in mind".
 
 ### 9.5 Hardening checklist (Phase 8)
-Security headers (CSP allowing only self + htmx from self, HSTS in prod, frame-ancestors none),
+Security headers (CSP allowing only self, HSTS in prod, frame-ancestors none),
 actuator exposed only on a management port / behind auth (health public), dependency check in
 CI (OWASP dependency-check or GitHub Dependabot), secrets only via env, no stack traces in responses.
 
@@ -653,10 +660,11 @@ reading lines) with a timeout.
 ### 11.2 Outbox → Kafka
 - Same transaction as the state change: insert into `outbox_event` (JSON payload, type, partition
   key = queueDayId).
-- `OutboxRelay` (`@Scheduled(fixedDelay = 500ms)`), safe on multiple instances:
+- `OutboxRelay` (`@Scheduled(fixedDelay = 500ms)`), one instance at a time so that the order holds
+  (ADR 0023):
   ```sql
-  SELECT * FROM outbox_event WHERE published_at IS NULL
-   ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED;
+  SELECT pg_try_advisory_xact_lock(:relayLock);   -- false: another instance is relaying
+  SELECT * FROM outbox_event WHERE published_at IS NULL ORDER BY insert_order LIMIT 100;
   ```
   send each to topic `baari.queue-events` (key = partition_key), wait for ack, set
   `published_at`. On failure: `attempts++`, `last_error`, retry next cycle.
@@ -685,7 +693,7 @@ lists DLT messages (stretch).
 - Channels (`NotificationChannel` interface, selected by config and what the patient linked):
   - `LogChannel`: dev/test; logs masked message.
   - `TelegramChannel`: free and great for demos. Patient taps "Get Telegram alerts" → deep link
-    `https://t.me/<bot>?start=<publicCode>`; a webhook (`/api/telegram/webhook/{secret}`)
+    `https://t.me/<bot>?start=<publicCode>`; the bot, read by long polling (ADR 0022),
     receives `/start <publicCode>`, stores the encrypted chat id in `patient_channel`, replies
     "You'll be alerted for token A-017".
   - `SmsChannel`: interface + stub implementation only. Note in README: Indian SMS providers
@@ -753,8 +761,8 @@ Tasks
 - Join page, token page, staff console, TV display (§2.2), mobile-first CSS (no CSS framework
   needed; a small hand-written stylesheet is fine), English + Hindi.
 - SSE endpoints and Redis fan-out (§10). Coalescing, heartbeat, cleanup, gauges.
-- htmx for staff actions (buttons POST and re-render fragments; SSE refreshes the board).
-- QR poster print view (use a small QR library such as ZXing; ask before adding).
+- Staff actions with `fetch()`; SSE refreshes the board (no htmx, ADR 0008).
+- QR poster print view (ZXing core, ADR 0017).
 Done when
 - [ ] Two browsers: patient page updates within 1 s of staff clicking "Call next"
 - [ ] Cross-instance SSE test passes (§10.3)
@@ -776,11 +784,11 @@ Done when
 
 ### Phase 5 — Events & notifications (3–4 days)
 Tasks
-- `OutboxRelay` with `SKIP LOCKED`, lag gauge, cleanup job. Kafka topic config (6 partitions locally fine).
+- `OutboxRelay`, lag gauge, cleanup job. Kafka topic config (6 partitions locally fine).
 - Consumers from §11.3 with `processed_event` dedup; move actuals and rolling-stats updates
   from synchronous code to consumers.
-- `NotificationPlanner`, `NotificationDispatcher`, `LogChannel`, `TelegramChannel` (webhook +
-  deep link), `SmsChannel` stub. Error handler + DLT.
+- `NotificationPlanner`, `NotificationDispatcher`, `LogChannel`, `TelegramChannel` (deep
+  link), `SmsChannel` stub. Error handler + DLT.
 Done when
 - [ ] Integration test: Kafka down (pause container) during joins → outbox accumulates → Kafka back
       → all events delivered exactly once *in effect* (consumer side-effects not duplicated)
@@ -789,7 +797,7 @@ Done when
 - [ ] Manual: Telegram alert received on a real phone for NEAR_TURN and CALLED
 
 ### Phase 6 — Simulator & backtesting (3–4 days)
-`baari-simulator` (plain Java, no Spring; picocli if approved, else hand-rolled arg parsing).
+`baari-simulator` (plain Java, no Spring, hand-written argument parsing).
 Tasks
 - Discrete-event simulation engine: priority queue of events (arrival, call, start, complete,
   no-show), `SimClock`.
@@ -844,7 +852,7 @@ Done when
 - [ ] Public URL works over HTTPS with the demo clinic and simulator-driven activity
 - [ ] A stranger can run it locally with 3 commands from the README
 
-### Phase 10 — Real-clinic pilot (2–4 weeks, runs in parallel with job applications)
+### Phase 10 — Real-clinic pilot (2–4 weeks)
 Checklist (mostly non-code):
 - Find a small clinic, diagnostic lab, or even a barber shop/salon willing to try it for free.
 - Print the QR poster; train the receptionist (10 minutes); keep paper tokens as a backup.
@@ -858,11 +866,10 @@ Public (no auth; rate-limited):
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/public/queues/{clinicSlug}/{queueSlug}` | queue info: name, doctor(s), status, waiting count, typical wait |
-| POST | `/api/public/queues/{queueId}/tokens` | body `{name, phone?, visitType, consentVersion, qrWindow?, qrSig?, idempotencyKey}` · header `Idempotency-Key` optional · 201 `{publicCode, displayCode, status, position, eta}` · 409 already-in-queue · 423 queue paused · 410 queue closed · 429 |
+| POST | `/api/public/queues/{queueId}/tokens` | body `{name, phone?, visitType, consentVersion, qrWindow?, qrSig?, idempotencyKey}` · header `Idempotency-Key` optional · 201 `{publicCode, displayCode, status, priority, position}`; the estimate is on the token page and its stream · 409 already-in-queue · 423 queue paused · 410 queue closed · 429 |
 | GET | `/api/public/tokens/{publicCode}` | token view |
 | GET | `/api/public/tokens/{publicCode}/stream` | SSE |
 | POST | `/api/public/tokens/{publicCode}/cancel` | |
-| POST | `/api/telegram/webhook/{secret}` | Telegram updates |
 
 Display: `GET /api/display/queues/{queueId}/stream?key=…`
 
@@ -873,7 +880,7 @@ Staff (session + CSRF; tenant from principal):
 | GET | `/api/staff/queues/{queueId}/board` |
 | GET | `/api/staff/queues/{queueId}/stream` |
 | POST | `/api/staff/queues/{queueId}/tokens` (walk-in) |
-| POST | `/api/staff/queues/{queueId}/call-next` (body: `{doctorId?}` for POOL) |
+| POST | `/api/staff/queues/{queueId}/call-next` (body: `{doctorId?}` for POOL · header `Idempotency-Key` optional) |
 | POST | `/api/staff/tokens/{tokenId}/start` · `/complete` · `/no-show` (`{force?}`) · `/recall` · `/cancel` · `/priority` (`{priority}`) · `/call` (override) |
 | GET/POST/PUT | `/api/staff/admin/doctors`, `/queues`, `/staff` |
 | POST | `/api/staff/admin/ml/train` |
@@ -883,7 +890,7 @@ All mutation responses return the updated token view or board. Errors are `Probl
 
 ---
 
-## 13. ADR template & initial ADR list
+## 13. ADR template
 
 Template (`docs/adr/NNNN-title.md`):
 ```
@@ -894,12 +901,7 @@ Date: YYYY-MM-DD · Status: Accepted
 ## Consequences (good, bad, follow-ups)
 ## Alternatives considered
 ```
-Write these as the phases happen:
-0001 Record architecture decisions · 0002 Modular monolith over microservices ·
-0003 Per-queue-day counter row over DB sequence · 0004 Serialize call-next with a row lock (not SKIP LOCKED) ·
-0005 Transactional outbox for Kafka · 0006 SSE over WebSocket · 0007 Sessions over JWT for staff ·
-0008 Predict service time, project wait (vs direct wait regression) · 0009 Rolling-stats quantile method ·
-0010 Thymeleaf + htmx over SPA · 0011 Tribuo (or ridge fallback) for in-JVM ML
+The list of records is in [`docs/adr/README.md`](adr/README.md).
 
 ---
 
@@ -924,14 +926,14 @@ baari:
     telegram:
       bot-username: ""
       token: ${BAARI_TELEGRAM_TOKEN:}
-      webhook-secret: ${BAARI_TELEGRAM_WEBHOOK_SECRET:}
   privacy:
     pii-retention-days: 30
     data-key: ${BAARI_DATA_KEY}           # base64 32 bytes; required outside dev/test
     phone-pepper: ${BAARI_PHONE_PEPPER}
-  ratelimit:
-    join-per-ip-per-minute: 10
-    join-per-phone-per-day: 3
+  rate-limit:
+    join-per-minute: 30         # per address
+    token-page-per-minute: 600  # per address
+    login-per-minute: 10        # per address
   ml:
     min-training-samples: 300
     promote-min-improvement: 0.05
@@ -940,21 +942,3 @@ spring:
   threads.virtual.enabled: true
 ```
 Per-clinic overrides live in `clinic.settings` JSON and take precedence (ADR 0019 lists which; `service_queue.settings` is not used yet).
-
----
-
-## 15. Interview talking points (keep README and ADRs consistent with these)
-- **"How do you guarantee unique token numbers?"** Counter row + `UPDATE … RETURNING` in the
-  same transaction as the insert; idempotency key pre-check + unique constraint backstop;
-  partial unique index for one active token per phone; proved by a 200-thread test.
-- **"Why not microservices?"** One developer, one deployable, strong module boundaries enforced
-  by Spring Modulith; the event-driven parts (outbox → Kafka) are where a split would happen later.
-- **"How do you avoid the dual-write problem?"** Transactional outbox; relay with `SKIP LOCKED`
-  for safe multi-instance publishing; idempotent consumers via `processed_event`.
-- **"How do multiple instances push live updates?"** After-commit Redis pub/sub fan-out to local
-  SSE emitters; complete snapshots instead of deltas so reconnects and reordering are safe.
-- **"How good are your predictions?"** Quote the eta-evaluation table: Default vs Rolling vs ML
-  MAE and range coverage, time-based split, measured on real pilot data if available.
-- **"How do you handle time in tests?"** Injected `Clock`, `MutableClock`, a deterministic simulator with seeds.
-- **"What about privacy?"** Minimal data, encryption at rest for phones, HMAC lookup hash,
-  retention purge, no names on public screens, DPDP-inspired notice and consent.

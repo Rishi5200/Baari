@@ -1,5 +1,5 @@
 # Weekly dependency updates (PLAN §9.5). Minor and patch updates come grouped in one PR per
-# ecosystem; major updates come one by one, since they need reading (Boot 4.2: ask first).
+# ecosystem; major updates come one by one, since they need reading.
 version: 2
 updates:
   - package-ecosystem: maven
@@ -24,6 +24,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The project targets Java 21. Moving to a newer Java is a decision, not an update.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
 
   # Images in ops/docker-compose*.yml (postgres, redis, kafka, caddy, prometheus, grafana).
   - package-ecosystem: docker-compose
@@ -33,3 +37,7 @@ updates:
     groups:
       compose-images:
         update-types: [minor, patch]
+    ignore:
+      # A new PostgreSQL major version needs the data moved with pg_upgrade or a dump.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

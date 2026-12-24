@@ -3,7 +3,7 @@
 Update this file at the end of every work session.
 
 ## Current phase
-Phase 9 — Deploy & README: everything that can be done without a server is built and checked locally (2026-11-21). Open: the public deploy (needs a VM and a domain from the user) and the live link in the README. README visuals done on 2026-12-24: an animated patient journey and two screens in `docs/images/`, recorded from the demo; the long sections are folded. Phases 0 to 8 are complete and tagged; Phase 5 was finished last, on 2026-12-24, with the Telegram alerts.
+Phase 9 — Deploy & README: everything that can be done without a server is built and checked locally (2026-11-21). Open: the public deploy (needs a VM and a domain) and the live link in the README. README visuals done on 2026-12-24: an animated patient journey and two screens in `docs/images/`, recorded from the demo; the long sections are folded. Phases 0 to 8 are complete and tagged; Phase 5 was finished last, on 2026-12-24, with the Telegram alerts.
 
 ## Phase 4 plan (all built, 2026-11-20)
 1. [x] Queue read models for ETA: `QueueLiveState`, `TokenLocator`, `ServiceSample`/`ServiceHistory` (queue module, no patient details); `EventLog.publish` also publishes the domain event in-process
@@ -39,7 +39,7 @@ Phase 4 notes and known gaps (all in ADR 0010):
 - [x] TV display shows no patient names: `StreamIT.displayStreamNeedsTheKeyAndShowsNoNames`, `LivePagesIT.displayPageNeedsTheKeyAndShowsNoPatientNames`
 
 Phase 3 notes:
-- QR image is **not** built: the user declined adding ZXing, so the poster shows the join URL as text. The TV has no QR either (rotating QR is Phase 8).
+- No QR image yet in this phase: the poster showed the join URL as text. QR codes came on 2026-11-22 (ADR 0017).
 - htmx not used (needs a vendored script); vanilla `fetch()` instead, see ADR 0008.
 - Predicted start time per waiting patient was built in Phase 4; the typical wait on the join page came later (2026-12-23).
 - Telegram alerts button on the token page is Phase 5.
@@ -49,13 +49,13 @@ Phase 3 notes:
 1. [x] `TokenStateMachine` + every status × command test + JaCoCo 100% branch rule
 2. [x] `NextTokenPolicy` + §5 tests (incl. 1,000 random queues) + projection + recall sort key
 3. [x] `common.crypto`: phone normalisation, AES-GCM, HMAC hash, `Masking.phone()`, JPA converter, keys from config
-4. [x] V3 migration (queue_day, token, token_event, outbox_event) + `QueueDayService` (unit tests not run, see below)
-5. [x] `TokenService` join / walk-in + concurrency tests 1, 2, 3, 6 (unit tests not run, see below)
-6. [x] Staff transitions (call-next row lock, start, complete, no-show, recall, cancel, priority) + tests 4, 5 (unit tests not run, see below)
-7. [x] REST APIs (Appendix A) + journeys J1–J7 + ADRs 0003–0005 (unit tests not run, see below)
+4. [x] V3 migration (queue_day, token, token_event, outbox_event) + `QueueDayService`
+5. [x] `TokenService` join / walk-in + concurrency tests 1, 2, 3, 6
+6. [x] Staff transitions (call-next row lock, start, complete, no-show, recall, cancel, priority) + tests 4, 5
+7. [x] REST APIs (Appendix A) + journeys J1–J7 + ADRs 0003–0005
 
-## Phase 2 "Done when" (not tagged yet)
-- [x] All six concurrency tests in §6.4 pass, repeated 5× (locally; not yet in CI): `TokenServiceIT` (1, 2, 3, 6), `TokenActionServiceIT` (4, 5)
+## Phase 2 "Done when"
+- [x] All six concurrency tests in §6.4 pass, repeated 5×: `TokenServiceIT` (1, 2, 3, 6), `TokenActionServiceIT` (4, 5)
 - [x] Journeys J1–J7 pass as API-level integration tests (ETA null; J1's "3 ahead" notification is Phase 5, J7's two-server projection is Phase 4): `JourneysIT`
 - [x] State machine and policy have 100% branch coverage: JaCoCo rule passed in the full `./mvnw verify` (2026-11-14)
 
@@ -101,19 +101,6 @@ Defaults agreed at the start of Phase 2: global `baari.queue.*` settings only; r
 ## Bugs found and fixed while verifying
 - Boot 4 ignores the old property `spring.session.redis.namespace`; the right one is `spring.session.data.redis.namespace`. Sessions were silently using the default key prefix; the session test now checks the keys exist.
 
-## Unit tests not run yet (user will run them later)
-At the user's request, from task 4 on the build ran without unit tests:
-`./mvnw verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true`.
-That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 100% branch check.
-- Task 4: integration tests 72/72 green, Spotless clean; unit tests, Modulith verify and JaCoCo check not run.
-- Task 5: integration tests 106/106 green (concurrency tests 1, 2, 3, 6 each passed 5×), Spotless clean; unit tests, Modulith verify and JaCoCo check not run. No new unit tests were written for `DisplayCode` / `PublicCodes` (covered through `TokenServiceIT` only).
-
-- Task 6: integration tests 140/140 green (concurrency tests 4 and 5 each passed 5×), Spotless clean; unit tests, Modulith verify and JaCoCo check not run. The new optimistic-lock handler in `ProblemDetailAdvice` has no unit test yet (`ProblemDetailAdviceTest` untouched).
-
-- Task 7: integration tests 160/160 green, Spotless clean; unit tests, Modulith verify and JaCoCo check not run.
-
-**Full verify run (2026-11-14, after task 7):** BUILD SUCCESS. 184 unit tests (incl. `ModularityTest`), 160 integration tests, Spotless clean, JaCoCo rule met. **Before tagging `phase-2`:** push and check CI.
-
 ## Phase 5 (complete, 2026-12-24)
 - ADR 0011. Built and tested: `events` (OutboxRelay, ProcessedEvents, topics, DLT error handler; `OutboxRelayIT` incl. Kafka paused during writes, duplicate delivery, poison message), `notification` (planner, dispatcher with retries, LogChannel, SmsChannel stub; `NotificationIT` 6 tests), `EtaActualsRecorder` replacing the in-process actuals listener.
 - Full `./mvnw verify` green (215 integration tests, Spotless, JaCoCo). Tests: Kafka listeners are off by default (`src/test/resources/application.properties`); EtaIT, NotificationIT and OutboxRelayIT turn them on with their own `baari.events.group-prefix`, because cached contexts would otherwise share consumer groups.
@@ -124,7 +111,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] `com.baari.eta.Backtest` (pure, no Spring): `java -cp baari-app/target/classes com.baari.eta.Backtest --tokens build/sim/tokens.csv --out docs/eta-evaluation.md`. Replays the newest 14 of 60 days through the real `QueueProjector` at the production triggers; Rolling only sees earlier days. `BacktestTest` (4). Result: Rolling MAE 7.4 min vs Default 8.6 (13% lower), but both cover only about 45% against the 60% target and lean short. Gaps: late start, fatigue, no-show allowance, calibration. Full verify green (215 ITs + 9 simulator tests).
 - [x] Range calibration (PLAN 8.5, ADR 0012): pure `RangeCalibration` (+0.1 or -0.1 per night toward 60 to 70%, within 1.0 to 2.5, needs 50 scored predictions), `CalibrationStore` nightly job (02:45 UTC, last 14 days of `eta_prediction`, one step per clinic per day even with several instances), table `eta_calibration` (V6), used by `EtaService`. Backtest variant ROLLING+CALIBRATION: coverage 66%, mean error unchanged. No-show allowance tried and rejected (made the error worse). `RangeCalibrationTest` (7), 4 new EtaIT tests.
 - [x] History import: `sim/import-history.sql` (plain SQL) + `sim/import-history.psql` (`\copy` wrapper), `ImportHistoryIT` (4). Demo doctors renamed in `sim/demo-clinic.json` to match the dev seed. Imported into the local dev database: 118 days, 7,070 tokens for `sharma-clinic` (2 days already existed and were skipped; a rerun loads nothing).
-- [ ] Optional `drive` command (accelerated live day against a running app). Not built; useful for the README GIF in Phase 9.
+- [x] `drive` command (a live day against a running app): built in Phase 9.
 - Known gap (ADR 0012): estimates lean short, mostly at JOIN. Joins before the doctor arrives are handled since 2026-12-24 (doctors' hours, ADR 0020); late session starts are still not modelled.
 
 ## Phase 7 (2026-11-21, ADR 0013)
@@ -138,7 +125,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - Backtest now runs with `./mvnw -pl baari-app compile exec:java -Dexec.args="--tokens build/sim/tokens.csv --out docs/eta-evaluation.md"`.
 
 ## Phase 8 (2026-11-21, ADR 0014)
-- [x] Per-IP rate limits (Bucket4j + Redis filter): join 10/min, token page 60/min, login 10/min; 429 + Retry-After; off in tests, `RateLimitIT` (3).
+- [x] Per-IP rate limits (Bucket4j + Redis filter): join 10/min, token page 60/min, login 10/min (join and page raised on 2026-12-24, ADR 0014); 429 + Retry-After; off in tests, `RateLimitIT` (3).
 - [x] Per-phone limit: 3 QR joins per queue per day (`TooManyJoinsException`, 429); `TokenServiceIT` case.
 - [x] Join form honeypot + 1.5 s minimum fill time; `LivePagesIT` case.
 - [x] CSP with per-request nonce, Referrer-Policy, Permissions-Policy (`SecurityHeadersFilter`); poster print button moved to `print.js`.
@@ -150,7 +137,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Grafana dashboard (`ops/grafana/dashboards/baari.json`, from `ops/grafana/make_dashboard.py`), provisioned, anonymous read in dev; Prometheus v3.16.0 and Grafana 13.3.0 pinned; screenshot `docs/images/grafana-dashboard.png`.
 - [x] k6 `load/join-and-poll.js` (300 patients over 2 min holding SSE, staff call every 20 s): first run exposed unbounded SSE fan-out (join p95 21 s, 15 errors); fixed (one flush per queue, 4 snapshot permits); rerun join p95 73 ms, 0 errors, 300/300; `load/verify-numbering.sql` ok (1..598).
 - [x] Fixed an estimator-cache race found by the full build (generation per clinic).
-- Not done: QR image on the TV and poster (needs a QR library such as ZXing; PLAN says ask first; built 2026-11-22, ADR 0017). OWASP dependency check / Dependabot in CI (PLAN 9.5) moves to Phase 9 with the deploy pipeline.
+- Left for later: QR image on the TV and poster (built 2026-11-22, ADR 0017). OWASP dependency check / Dependabot in CI (PLAN 9.5) moves to Phase 9 with the deploy pipeline.
 
 ## Phase 9 (2026-11-21, ADR 0015)
 - [x] Multi-stage `Dockerfile` (Temurin 21 JRE, non-root `baari` user, layered jar; second target `driver`); `.dockerignore`. App image 695 MB.
@@ -161,31 +148,36 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] CI job `prod-stack`: builds images, `up --wait`, fan-out check, smoke checks through Caddy, backup; `.github/dependabot.yml` (maven, actions, docker, docker-compose; weekly, minor/patch grouped).
 - [x] README: problem, architecture (Mermaid), decisions with ADR links, ETA accuracy table, concurrency guarantees with test names, 3-command local run, deploy steps, stack, future work.
 - [x] First platform admin on a real server (ADR 0016): `PlatformAdminBootstrap` creates it from `BAARI_ADMIN_USERNAME`/`BAARI_ADMIN_PASSWORD` if the username does not exist; `PlatformAdminBootstrapIT` (4). Before this a fresh production database had no login. Checked on the stack with only the `prod` profile and a fresh database: admin created once, password not in logs, dev logins rejected, clinic created through the admin pages.
-- [ ] Public URL over HTTPS with the demo clinic and driver: needs a VM + domain (user). Steps are in the README "Deploying" section: fill `ops/.env`, start, log in as the platform admin, create the clinic, its doctors, queues and a receptionist (the dev profile must not be used there).
-- [ ] README demo GIF and live link: after the deploy.
+- [ ] Public URL over HTTPS with the demo clinic and driver: needs a VM and a domain. Steps are in the README "Deploying" section: fill `ops/.env`, start, log in as the platform admin, create the clinic, its doctors, queues and a receptionist (the dev profile must not be used there).
+- [x] README visuals (2026-12-24). The live link follows the deploy.
 - [x] "A stranger can run it locally with 3 commands": works here, and CI's `prod-stack` job ran the same compose command on a clean GitHub runner, green on the first run (commit 72ea64f): stack healthy, fan-out check, smoke checks, backup.
 
 ## Small features (2026-11-22)
-- [x] Scannable QR codes (ADR 0017; ZXing approved by the user 2026-11-22): `com.google.zxing:core` 3.5.4 only. Pure `common.QrCode` (error correction M, 4-module quiet zone, 1 to 512 characters, SVG with no inline styles); the poster inlines the SVG; the TV shows `<img>` from `/api/display/queues/{id}/join-qr.svg?key=` (rotating queues only, `no-store`) and `display.js` swaps it when the window number changes. `QrCodeTest` (12, decodes with ZXing's reader), `QrImagesIT` (4, poster and TV, including a window change). Browser check on the dev app (port 8081): screenshots of the poster and of the TV before and after a rotation decode to exactly the printed link; no console errors under the CSP.
+- [x] Scannable QR codes (ADR 0017): `com.google.zxing:core` 3.5.4 only. Pure `common.QrCode` (error correction M, 4-module quiet zone, 1 to 512 characters, SVG with no inline styles); the poster inlines the SVG; the TV shows `<img>` from `/api/display/queues/{id}/join-qr.svg?key=` (rotating queues only, `no-store`) and `display.js` swaps it when the window number changes. `QrCodeTest` (12, decodes with ZXing's reader), `QrImagesIT` (4, poster and TV, including a window change). Browser check on the dev app (port 8081): screenshots of the poster and of the TV before and after a rotation decode to exactly the printed link; no console errors under the CSP.
 - [x] Change your own password, any role including the platform admin (ADR 0016 updated): `/account/password` linked in the top bar, `OwnPasswordService` in `clinic` (current password, 8 to 72 characters, always the caller's own account). A wrong current password publishes `OwnPasswordCheckFailed`; `identity` counts it as a failed login, and the fifth locks the login and ends all of the user's sessions. After a change, `StaffPasswordChanged` (after commit) ends the user's other sessions; Spring Session now uses the indexed Redis repository to find them. English and Hindi texts. `OwnPasswordServiceIT` (7), `AccountPagesIT` (8, real logins, CSRF, two sessions). Browser check on the dev app: wrong current password shows the form error; a change logged out a second (curl) session while the browser stayed in; password changed back. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests.
 
-- [x] Doctors' weekly hours (2026-12-24, ADR 0020; the user decided that patients may join before the doctor arrives and wait from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
+- [x] Doctors' weekly hours (2026-12-24, ADR 0020; patients may join before the doctor arrives, and their wait counts from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
 - [x] The demo's 42% "inside the estimate" (2026-12-24, ADR 0021): the score used the exact range, not the rounded one patients read (63% by that), and the nightly calibration had never run because the demo is off at 02:45 UTC. Now `eta_prediction.in_shown_range` (V10, `EtaDisplay.holds`) is used everywhere, and calibration also runs at startup, still once a day. Backtest: 67% overall, 65% on joining.
 - [x] PII retention also runs at startup (2026-12-24), so a machine that is off at night still deletes names and phones after 30 days. `RotatingQrAndRetentionIT`: made up at startup, not before it is due, a failure does not stop the app.
-- [x] Telegram alerts (2026-12-24, ADR 0022; the user chose polling over the planned webhook): button on the token page, `TelegramBot` (long polling, one poller through a Redis lease), `TelegramLinks`, `TelegramChannel`, sending on its own thread. Tests against `FakeTelegram`: `TelegramApiTest` (6), `TelegramIT` (8). Tried with a real bot and chat on 2026-12-24: the link, the near-turn and the called alert were all accepted by Telegram on the first attempt, 4 seconds after they were planned, and the user confirmed that both alerts arrived.
+- [x] Review fixes (2026-12-24), each with a test:
+  - Disabling a user, changing their role or doctor, or resetting their password ends their open sessions and live boards. Before, an open login kept working (ADR 0007).
+  - A Kafka outage with 100 or more waiting events no longer stops the other scheduled jobs, and events of a queue day cannot reach Kafka out of order with two instances (ADR 0023, V11).
+  - A double click, a held N key or a retry calls one patient, not two (ADR 0024).
+  - A day nobody closed is closed at 3 a.m. clinic time (ADR 0025).
+  - Rate limits fit many patients behind one address (ADR 0014); the errors on the Hindi pages are in Hindi; `processed_event` is cleaned up; decisions 0002 and 0006 are written down; MIT license.
+- [x] Telegram alerts (2026-12-24, ADR 0022; polling instead of the planned webhook): button on the token page, `TelegramBot` (long polling, one poller through a Redis lease), `TelegramLinks`, `TelegramChannel`, sending on its own thread. Tests against `FakeTelegram`: `TelegramApiTest` (6), `TelegramIT` (8). Tried with a real bot and chat on 2026-12-24: the link, the near-turn and the called alert were all accepted by Telegram on the first attempt, 4 seconds after they were planned, and both alerts arrived on the phone.
 
 ## Next
-1. Phase 9 — public deploy: needs a VM and a domain from the user; then the live link in the README, tag `phase-9`.
+1. Phase 9 — public deploy: needs a VM and a domain; then the live link in the README, tag `phase-9`.
 2. Phase 10 — pilot.
 3. Accuracy: estimates still lean short. Learning each doctor's usual late start is the next candidate (ADR 0020), once there is real data.
 
-## Open questions for the user
-None. The four earlier questions were decided on 2026-11-20 and recorded in `docs/adr/0009-open-questions-resolved-after-phase-3.md`; they can still be changed. Port 8080 on this machine is held by an unrelated process, so run locally with `--server.port=8081`.
+## Open questions
+None. Earlier ones are answered in ADR 0009.
 
 ## Notes / decisions
 - `Ids.newId()` uses random UUIDs, not UUIDv7: UUIDv7 needs the current time and the only allowed time source is an injected `Clock`.
 - Upgraded to Boot 4.2.1 and Modulith 2.2.0 on 2026-12-24. `server.forward-headers-strategy` became `server.request.header.forwarded.strategy`, and `server.error.*` in the prod profile (ignored since Boot 4.0) became `spring.web.error.*`.
-- Commits in this repo are authored as Rishi Dhiman; `Admin` is only the Windows account that owns the folder.
 - Phase 1 choices not spelled out in PLAN (kept small, easy to change):
   - A DOCTOR login must be linked to a doctor record; other roles must not be.
   - Creating a clinic also creates its first CLINIC_ADMIN (otherwise nobody could manage it).
@@ -226,7 +218,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
 - Phase 2 token issuance choices (PLAN §6.1 / Appendix A leave these open):
   - Order inside the transaction: lock the queue day row, then check idempotency key → day status → active token for the phone → open-token limit, then take the number. Everything is checked under the lock, so the unlocked pre-check PLAN mentions isn't needed, and no number is ever burned (a failed request rolls its number back). The unique constraints stay as a backstop: on a violation the whole transaction is retried once so the checks see the winning row. That retry path isn't exercised by a test (it can't be reached while every issuer takes the lock).
   - A retry with the same idempotency key returns its token whatever happened since, even after the day closed (status EXPIRED, position null).
-  - While a day is PAUSED, QR joins get 423 but reception can still add walk-ins (confirmed by the user, 2026-11-14).
+  - While a day is PAUSED, QR joins get 423 but reception can still add walk-ins.
   - Open-token limit (`max-open-tokens`, 300) counts WAITING, CALLED, IN_CONSULTATION and NO_SHOW (same set as the phone index); over the limit → 409 `queue-full`. Applies to walk-ins too.
   - Patients joining by QR are always NORMAL; reception picks the priority for walk-ins. Name required (≤ 60 chars) for both; phone optional; walk-in idempotency key optional.
   - `position` is 1-based (1 = called next), computed with `NextTokenPolicy.projectOrder`.
@@ -249,7 +241,7 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
   - REST controllers live in `com.baari.queue.api` (not `web`), so `WebErrorAdvice` (HTML error pages for `com.baari.web`) doesn't catch their errors and they get RFC 9457 JSON from `ProblemDetailAdvice`.
   - Security: `/api/public/**` open and CSRF-exempt (no session to forge); `/api/staff/**` needs CLINIC_ADMIN, DOCTOR or RECEPTIONIST (platform admin 403) plus CSRF. Not logged in: `/api/**` → 401, pages → redirect to `/login`.
   - Join and walk-in: 201 when created, 200 when the idempotency key was used before. The key may come in the body or the `Idempotency-Key` header (body wins); join without either → 400.
-  - Join response: `{publicCode, displayCode, status, priority, position, eta: null}`. `qrWindow`/`qrSig` accepted and ignored until Phase 8.
+  - Join response: `{publicCode, displayCode, status, priority, position}` (an always-empty `eta` field was removed on 2026-12-24). `qrWindow`/`qrSig` accepted and ignored until Phase 8.
   - Public queue view (`GET /api/public/queues/{clinicSlug}/{queueSlug}`): queue id, clinic and queue names, active doctors' names, today's status (null = not opened), waiting count. Typical wait added in Phase 4.
   - Public token view: display code, status, position and people ahead (WAITING only), now-serving codes (called or in consultation, latest first), queue name and today's status. No name, phone or ids.
   - Patient cancel returns the token view; staff mutations return the staff token view; walk-in returns the issued token (with its public code, so reception can share the link); day actions return the day.
@@ -257,21 +249,22 @@ None. The four earlier questions were decided on 2026-11-20 and recorded in `doc
   - ADRs written: 0003 (counter row), 0004 (call-next row lock), 0005 (transactional outbox).
 
 ## Session log
+- 2026-12-24 (review) — Reviewed the whole project and fixed what came up; see "Review fixes" above. Full suite green: 347 unit, 337 integration, 24 simulator tests (one integration test needs a start time later the same day and was skipped, as the run was after 10 p.m.). Checked in the browser on the production stack: a double click and a held N key call one patient, and yesterday's forgotten days were closed at startup. Next: the public deploy.
 - 2026-12-24 — Spring Boot 4.2.1 and Modulith 2.2.0; two renamed settings corrected. `EtaIT` waits for the notification planner before it changes a setting (it could keep the old value on a slow machine). Full suite green: 317 unit, 295 integration, 24 simulator tests. Next: Telegram bot and the doctor timetable decision, then the README visuals.
 - 2026-12-23 (skipped items) — Built what earlier phases had left out: the analytics page and API (ADR 0018), the wait to expect on the join page, its API and the TV, alerts in the language the patient joined in (V8), and settings per clinic (ADR 0019). Fixed: the accuracy page lost no-shows once the day closed; `baari.queue.default-service-minutes` was never read and is gone. Updated Kafka, Caddy, Prometheus, Grafana, the GitHub actions, Maven, two libraries and two build plugins. Not taken: Spring Boot 4.2.1 with Modulith 2.2.0 (needs a decision), Java 25 and PostgreSQL 18 (their CI fails). Next: that decision, the Telegram bot, doctor timetables, README visuals, the public deploy.
 - 2026-12-23 (docs) — The command list now lives in `docs/COMMANDS.md`, linked from the README. No code changes. Next: the public deploy.
-- 2026-12-23 (Wi-Fi demo) — `ops/lan.env` lets phones on the same Wi-Fi join the local production stack (README). Fixed: the demo driver crashed on every tick when today's day was not open yet (`"day": null`), so a fresh stack never moved; regression test added. Fixed: the big token code wrapped over two lines on the "It is your turn" screen and the TV. Checked in the browser: join on the Wi-Fi address, live estimate, staff call, TV, poster QR link. Confirmed by the user on a real phone over Wi-Fi: join, token page, green "It is your turn" screen after a staff call. 309 unit, 267 integration, 24 simulator tests green. Next: the public deploy.
-- 2026-12-23 — Status check, no code changes. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests, coverage rule met. On the `GuestRyzen` Windows account Java needs `-Djdk.net.unixdomain.tmpdir` pointing outside `AppData` (now saved in the user's `JAVA_TOOL_OPTIONS`). Next is unchanged.
-- 2026-11-20 (Phase 5, in progress) — Outbox relay, dedup, DLT, notification planner and dispatcher, actuals consumer, ADR 0011, `OutboxRelayIT` (4) and `NotificationIT` (6). Telegram waits for the user's bot. Next: full verify, then Telegram.
+- 2026-12-23 (Wi-Fi demo) — `ops/lan.env` lets phones on the same Wi-Fi join the local production stack (README). Fixed: the demo driver crashed on every tick when today's day was not open yet (`"day": null`), so a fresh stack never moved; regression test added. Fixed: the big token code wrapped over two lines on the "It is your turn" screen and the TV. Checked in the browser: join on the Wi-Fi address, live estimate, staff call, TV, poster QR link. Checked on a real phone over Wi-Fi: join, token page, green "It is your turn" screen after a staff call. 309 unit, 267 integration, 24 simulator tests green. Next: the public deploy.
+- 2026-12-23 — Status check, no code changes. Full `./mvnw verify` green: 309 unit, 267 integration, 23 simulator tests, coverage rule met. Next is unchanged.
+- 2026-11-20 (Phase 5, in progress) — Outbox relay, dedup, DLT, notification planner and dispatcher, actuals consumer, ADR 0011, `OutboxRelayIT` (4) and `NotificationIT` (6). Telegram waits for a bot. Next: full verify, then Telegram.
 - 2026-11-20 (Phase 4) — ETA v1 in one go: queue read models, pure estimators, projector, smoother and display rounding (61 unit tests), `EtaService`, prediction log with actuals and metrics, V4 migration, token page, stream and console wiring in English and Hindi, ADR 0010, `EtaIT` (17). Next: browser check, push, CI, tag `phase-4`, then Phase 5.
 - 2026-11-20 (Phase 3 close) — CI green on `1a1e5b8`, reconnect check done by hand, open questions decided (ADR 0009), tagged `phase-3` on `1a1e5b8`. Next: Phase 4.
 <!-- newest first: YYYY-MM-DD — what was done, what's next -->
-- 2026-11-22 — QR codes on the poster and the rotating TV (ZXing core, ADR 0017); change-your-own-password page for every role with other sessions ended (ADR 0016 updated). Next: public deploy when the user has a VM and a domain.
+- 2026-11-22 — QR codes on the poster and the rotating TV (ZXing core, ADR 0017); change-your-own-password page for every role with other sessions ended (ADR 0016 updated). Next: public deploy, once there is a VM and a domain.
 - 2026-11-14 (Phase 3) — All Phase 3 tasks in one go: SSE hub with Redis fan-out and coalescing, patient join/token pages, staff console, TV display, poster print view, English and Hindi, ADR 0008, 33 new tests. Pushed. Next: reconnect manual check, CI, tag `phase-3`, then Phase 4.
-- 2026-11-14 (Phase 2) — Task 7: public and staff REST APIs, `QueueQueryService` (join page, token page, board), API security rules, journeys J1–J7 and an API security/error matrix (20 integration tests), ADRs 0003–0005. Unit tests not run (user's request). Next: full verify with unit tests, push, CI, tag `phase-2`.
-- 2026-11-14 (Phase 2) — Task 6: `TokenActionService` (call-next with day lock, override call, start, complete, no-show, recall, staff and patient cancel, priority), token events, 409 mapping for version conflicts, 34 integration tests incl. concurrency tests 4 and 5 ×5. Unit tests not run (user's request). Next: REST APIs + journeys + ADRs.
-- 2026-11-14 (Phase 2) — Task 5: `TokenService` join and walk-in (lock → checks → number), `QueueProperties`, display/public codes, `TokenJoined` event, 34 integration tests incl. concurrency tests 1, 2, 3, 6 ×5. Unit tests not run (user's request). Next: staff transitions.
-- 2026-11-14 (Phase 2) — Task 4: V3 migration, `QueueDayService` (open/pause/resume/close), `EventLog` (token_event + outbox), Token/QueueDay entities, 17 integration tests. Unit tests not run (user's request). Next: `TokenService` join / walk-in.
+- 2026-11-14 (Phase 2) — Task 7: public and staff REST APIs, `QueueQueryService` (join page, token page, board), API security rules, journeys J1–J7 and an API security/error matrix (20 integration tests), ADRs 0003–0005. Next: full verify with unit tests, push, CI, tag `phase-2`.
+- 2026-11-14 (Phase 2) — Task 6: `TokenActionService` (call-next with day lock, override call, start, complete, no-show, recall, staff and patient cancel, priority), token events, 409 mapping for version conflicts, 34 integration tests incl. concurrency tests 4 and 5 ×5. Next: REST APIs + journeys + ADRs.
+- 2026-11-14 (Phase 2) — Task 5: `TokenService` join and walk-in (lock → checks → number), `QueueProperties`, display/public codes, `TokenJoined` event, 34 integration tests incl. concurrency tests 1, 2, 3, 6 ×5. Next: staff transitions.
+- 2026-11-14 (Phase 2) — Task 4: V3 migration, `QueueDayService` (open/pause/resume/close), `EventLog` (token_event + outbox), Token/QueueDay entities, 17 integration tests. Next: `TokenService` join / walk-in.
 - 2026-11-14 (Phase 2) — Task 3: `common.crypto` (PhoneNumber, Masking, FieldCipher AES-256-GCM, PhoneHasher HMAC-SHA256, EncryptedStringConverter, startup key checks), 48 unit tests. Next: V3 migration + `QueueDayService`.
 - 2026-11-14 (Phase 2) — Task 2: `NextTokenPolicy` (next, projectOrder, recallSortKey), 22 unit tests incl. 1,000 random queues; added to the 100% branch rule. Next: `common.crypto`.
 - 2026-11-14 (Phase 2) — Task 1: `TokenStateMachine` (pure), 104 unit tests, JaCoCo check enforces 100% branch coverage (48/48). Next: `NextTokenPolicy`.

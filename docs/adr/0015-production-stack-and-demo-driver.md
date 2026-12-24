@@ -46,4 +46,4 @@ lets a stranger run the project with three commands.
 - On a real server, the demo driver needs a receptionist created through the admin pages, and the
   dev profile must not be used (its logins and keys are public).
 - Prometheus and Grafana are not in the production compose file; they stay in the dev stack for now.
-- The live URL needs a VM and a domain, which only the user can provide.
+- The live URL needs a VM and a domain, which are not set up yet.

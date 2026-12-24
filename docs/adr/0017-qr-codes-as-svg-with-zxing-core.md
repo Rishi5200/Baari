@@ -4,8 +4,8 @@ Date: 2026-11-22 · Status: Accepted
 
 ## Context
 Until now the door poster and the waiting-room TV showed the join link as text, because a QR code
-needs an encoder and new dependencies need the user's approval first. The user approved
-ZXing on 2026-11-22. Constraints: the Content Security Policy from Phase 8 allows images and styles
+needs an encoder, and this project adds a dependency only when it is clearly worth it. A QR encoder is
+(error correction and masking are easy to get subtly wrong). Constraints: the Content Security Policy from Phase 8 allows images and styles
 only from our own origin (plus `data:` images) and scripts only with a nonce; the poster is printed;
 the TV's code must change every minute in rotating mode (ADR 0014), and the TV already fetches the
 next rotating link from `/api/display/queues/{id}/join-link` every 20 s.

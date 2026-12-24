@@ -54,7 +54,7 @@ on their phone, so they can step out and come back in time.
 - **No mix-ups.** 200 people joining at once get the numbers 1 to 200. Two doctors never call the same patient.
 - **Nothing gets lost.** If Kafka goes down, events wait in PostgreSQL and are delivered when it is back.
 - **Live everywhere.** A call on one server reaches phones and TVs connected to another.
-- **Private.** Phone numbers are encrypted, and patient details are deleted after 30 days.
+- **Private.** Phone numbers are encrypted, and names and phone numbers are deleted after 30 days.
 
 ## How it works
 
@@ -129,7 +129,9 @@ Each decision has an ADR in [`docs/adr/`](docs/adr):
 |---|---|---|
 | Token numbers come from a counter row per queue day, taken under its row lock | A database sequence leaves gaps on rollback; a row lock gives gap-free, per-day numbers | [0003](docs/adr/0003-queue-day-counter-row.md) |
 | Call-next is serialized by the same row lock, not `SKIP LOCKED` | `SKIP LOCKED` would let two doctors skip the patient who should be next; the queue is short, so one lock is cheap | [0004](docs/adr/0004-serialize-call-next.md) |
+| Every press of "Call next" carries an idempotency key | A double click or a retry on a bad network must not call a second patient | [0024](docs/adr/0024-call-next-idempotency-key.md) |
 | Transactional outbox, relay to Kafka, dedup table in consumers | No event is lost if Kafka is down and no side effect happens twice if one is redelivered | [0005](docs/adr/0005-transactional-outbox.md), [0011](docs/adr/0011-outbox-relay-kafka-consumers-and-notifications.md) |
+| One instance relays at a time, under a PostgreSQL advisory lock | With `SKIP LOCKED`, a second instance could send "completed" before "started" | [0023](docs/adr/0023-outbox-order.md) |
 | Staff sessions in Redis rather than JWT | Server-rendered app; logout and disabling a user take effect immediately | [0007](docs/adr/0007-sessions-over-jwt.md) |
 | SSE with full snapshots, fanned out over Redis pub/sub | One-way updates need no WebSocket; snapshots make a missed message harmless | [0008](docs/adr/0008-sse-live-updates-redis-fanout.md) |
 | The ETA reuses the real next-token policy to project the queue | The predicted order is always the order in which patients will actually be called | [0010](docs/adr/0010-eta-v1-rolling-stats-projection-and-prediction-log.md) |
@@ -194,8 +196,11 @@ start the competing requests together on purpose (`Race` helper).
 | Two doctors calling at once never get the same patient | `TokenActionServiceIT.twoDoctorsCallingAtOnceNeverGetTheSamePatient` |
 | Start and no-show at the same moment: exactly one wins | `TokenActionServiceIT.startAndNoShowAtOnceOnlyOneWins` |
 | A double-clicked "complete" completes once | `TokenActionServiceIT.aDoubleClickedCompleteCompletesOnce` |
+| The same "call next" request sent twice at once calls one patient | `TokenActionServiceIT.theSameRequestTwiceAtOnceCallsOnePatient` |
+| Disabling a user ends their open sessions at once | `StaffLoginIT.disablingAUserEndsTheirOpenSessionsAndNobodyElses` |
 | Concurrent "open day" requests create one day | `QueueDayServiceIT.concurrentOpensCreateExactlyOneDay` |
 | Events written while Kafka is down are delivered when it returns | `OutboxRelayIT.rowsWrittenWhileKafkaIsDownAreDeliveredWhenItReturns` |
+| Two relays never send the events of a day out of order | `OutboxRelayIT.aSecondRelaySendsNothingWhileTheFirstIsStillSending` |
 | A redelivered event has its side effect once; a poison message goes to the dead-letter topic | `OutboxRelayIT`, `NotificationIT` |
 | A live update reaches a stream held on another instance | [`ops/check-fanout.sh`](ops/check-fanout.sh), run by CI against the production stack |
 
@@ -300,7 +305,7 @@ public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md))
 | Messaging, cache | Kafka (KRaft) with a transactional outbox; Redis for sessions, rate limits (Bucket4j) and pub/sub |
 | UI | Server-rendered Thymeleaf, small vanilla JS, Server-Sent Events, English and Hindi; QR codes drawn as SVG from ZXing core ([ADR 0017](docs/adr/0017-qr-codes-as-svg-with-zxing-core.md)) |
 | ML | Tribuo (linear SGD and CART regression), nightly training with promotion by backtest |
-| Tests | JUnit 5, AssertJ, Testcontainers 2 (PostgreSQL, Redis, Kafka), Spring Modulith `verify()`, k6 |
+| Tests | JUnit 6, AssertJ, Testcontainers 2 (PostgreSQL, Redis, Kafka), Spring Modulith `verify()`, k6 |
 | Ops | Docker (layered jar, non-root), Compose, Caddy, Prometheus, Grafana, GitHub Actions, Dependabot |
 
 </details>
@@ -310,7 +315,8 @@ public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md))
 
 - Phone numbers are encrypted at rest with AES-256-GCM and looked up by an HMAC.
 - Telegram chat ids are encrypted too, and are stored only if the patient asks for alerts.
-- Names, phones and chat ids are purged after 30 days.
+- Names, phones and chat ids are deleted after 30 days. The nightly backups are kept for 14 days, so a
+  copy can exist for up to 14 days longer.
 - Logs never contain patient data.
 
 </details>
@@ -325,3 +331,7 @@ public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md))
   registration with India's health ID.
 
 </details>
+
+## License
+
+[MIT](LICENSE)

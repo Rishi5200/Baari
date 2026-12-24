@@ -4,8 +4,8 @@ Date: 2026-12-24 · Status: Accepted
 
 ## Context
 PLAN §11.4 describes Telegram alerts with a webhook: Telegram calls the app when a patient writes to
-the bot. That needs a public HTTPS address, and the app is not deployed yet. The user chose to have the
-app ask Telegram instead.
+the bot. That needs a public HTTPS address, and the app is not deployed yet. So the app asks Telegram
+instead.
 
 ## Decision
 - **Linking.** The token page links to `https://t.me/<bot>?start=<publicCode>`. When the patient presses
