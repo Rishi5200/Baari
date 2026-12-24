@@ -33,13 +33,16 @@ up() {
 }
 
 # 60 simulated days up to yesterday, so estimates and statistics have something to work with.
+# clinic.json has consultations a third as long as sim/demo-clinic.json, because the simulated staff
+# works at BAARI_DRIVE_SPEED=3: with normal history the estimates would be three times too long.
 history() {
     sql='select count(*) from queue_day where service_date < current_date'
     [ "$(compose exec -T postgres psql -U baari -d baari -tAc "$sql" < /dev/null | tr -d '\r')" = 0 ] || return 0
     yesterday=$(compose exec -T postgres date -d yesterday +%F < /dev/null | tr -d '\r')
     # The driver image holds the simulator; it writes the file inside its own container.
+    compose exec -T driver sh -c 'cat > /tmp/clinic.json' < ops/share/clinic.json
     compose exec -T driver java -cp simulator.jar com.baari.simulator.SimulatorMain generate \
-        --config demo-clinic.json --days 60 --end "$yesterday" --out /tmp/sim < /dev/null
+        --config /tmp/clinic.json --days 60 --end "$yesterday" --out /tmp/sim < /dev/null
     compose exec -T driver cat /tmp/sim/tokens.csv < /dev/null | compose exec -T postgres sh -c 'cat > /tmp/tokens.csv'
     for f in import-history.psql import-history.sql; do
         compose exec -T postgres sh -c "cat > /tmp/$f" < "sim/$f"
