@@ -1,6 +1,6 @@
 # 0004. Serialize call-next with a row lock (not SKIP LOCKED)
 
-Date: 2026-11-14 · Status: Accepted
+Date: 2026-11-14 · Status: Accepted · Extended by ADR 0024 (a repeated request)
 
 ## Context
 In a POOL queue several doctors call patients from the same line. Two doctors pressing "Call
@@ -30,7 +30,7 @@ before the token (no deadlocks). `@Version` on the token remains as a safety net
 - `SELECT … FOR UPDATE SKIP LOCKED` on token rows: each doctor would grab "some" unlocked waiting
   token, which breaks the priority order and the PRIORITY-in-a-row counter (two doctors would
   each see a different subset). It fits work queues where order doesn't matter, such as the
-  outbox relay (ADR 0005), not a patient line.
+  notifications to send (ADR 0011), not a patient line.
 - Optimistic locking only (`@Version` on tokens): both doctors would pick the same "next" token
   and one would fail with a conflict and have to retry; the counter on the day could still be
   updated twice. Correct with retries, but noisier and harder to reason about.

@@ -87,10 +87,14 @@ class StaffQueueApi {
                 .body(issued);
     }
 
+    /** Repeating a request with the same {@code Idempotency-Key} returns the same patient. */
     @PostMapping("/queues/{queueId}/call-next")
     StaffTokenView callNext(
-            StaffPrincipal caller, @PathVariable UUID queueId, @RequestBody(required = false) DoctorBody body) {
-        return actions.callNext(caller, queueId, body == null ? null : body.doctorId());
+            StaffPrincipal caller,
+            @PathVariable UUID queueId,
+            @RequestBody(required = false) DoctorBody body,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        return actions.callNext(caller, queueId, body == null ? null : body.doctorId(), idempotencyKey);
     }
 
     /** Call this patient out of order. */

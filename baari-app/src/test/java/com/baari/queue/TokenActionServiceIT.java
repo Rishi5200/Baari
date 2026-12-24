@@ -193,6 +193,36 @@ class TokenActionServiceIT extends AbstractIntegrationTest {
         }
 
         @Test
+        void repeatingARequestWithTheSameKeyReturnsTheSamePatient() {
+            walkIn(pool, Priority.NORMAL);
+            walkIn(pool, Priority.NORMAL);
+            UUID key = UUID.randomUUID();
+
+            StaffTokenView first = actions.callNext(doctor1, pool, null, key);
+            StaffTokenView retry = actions.callNext(doctor1, pool, null, key);
+            StaffTokenView nextPress = actions.callNext(doctor1, pool, null, UUID.randomUUID());
+
+            assertThat(retry.id()).isEqualTo(first.id());
+            assertThat(eventTypes(first.id())).containsExactly("JOINED", "CALLED");
+            assertThat(nextPress.id()).isNotEqualTo(first.id());
+        }
+
+        @Test
+        void aLateRepeatStillGetsItsPatientInsteadOfCallingAnother() {
+            walkIn(pool, Priority.NORMAL);
+            UUID waiting = walkIn(pool, Priority.NORMAL).tokenId();
+            UUID key = UUID.randomUUID();
+            StaffTokenView first = actions.callNext(doctor1, pool, null, key);
+            actions.start(doctor1, first.id());
+
+            StaffTokenView retry = actions.callNext(doctor1, pool, null, key);
+
+            assertThat(retry.id()).isEqualTo(first.id());
+            assertThat(retry.status()).isEqualTo(TokenStatus.IN_CONSULTATION);
+            assertThat(row(waiting)).containsEntry("status", "WAITING");
+        }
+
+        @Test
         void aPoolQueueNeedsToKnowWhichDoctorIsCalling() {
             walkIn(pool, Priority.NORMAL);
 
@@ -456,6 +486,22 @@ class TokenActionServiceIT extends AbstractIntegrationTest {
                     .satisfies(o -> assertThat(o.error()).isInstanceOf(NoOneWaitingException.class));
             assertThat(eventTypes(id)).containsExactly("JOINED", "CALLED");
             assertThat(row(id)).containsEntry("status", "CALLED");
+        }
+
+        /** A retry sent while the first request is still running: one patient is called, once. */
+        @RepeatedTest(5)
+        void theSameRequestTwiceAtOnceCallsOnePatient() throws Exception {
+            walkIn(pool, Priority.NORMAL);
+            walkIn(pool, Priority.NORMAL);
+            UUID key = UUID.randomUUID();
+
+            var outcomes = Race.run(2, i -> () -> actions.callNext(doctor1, pool, null, key));
+
+            assertThat(outcomes).allMatch(Race.Outcome::succeeded);
+            assertThat(outcomes)
+                    .extracting(o -> o.value().id())
+                    .containsOnly(outcomes.get(0).value().id());
+            assertThat(outboxTypes(pool)).filteredOn("TokenCalled"::equals).hasSize(1);
         }
 
         /**

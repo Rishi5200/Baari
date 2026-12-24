@@ -131,6 +131,10 @@ public class TokenEntity extends AssignedIdEntity {
     @Column(name = "flags", nullable = false, columnDefinition = "text[]")
     private List<String> flags = new ArrayList<>();
 
+    /** The retry key of the call-next request that called this token; null for other calls. */
+    @Column(name = "call_key")
+    private UUID callKey;
+
     @Column(name = "pii_purged_at")
     private Instant piiPurgedAt;
 
@@ -266,6 +270,11 @@ public class TokenEntity extends AssignedIdEntity {
         calledAt = Objects.requireNonNull(at, "at");
         servedByDoctorId = doctorId;
         moveTo(allowed);
+    }
+
+    /** Remembers which call-next request called this token, so a repeat of it finds the token again. */
+    public void rememberCallKey(UUID key) {
+        callKey = key;
     }
 
     /**

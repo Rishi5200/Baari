@@ -16,6 +16,8 @@ public interface TokenRepository extends JpaRepository<TokenEntity, UUID> {
 
     Optional<TokenEntity> findByQueueDayIdAndIdempotencyKey(UUID queueDayId, UUID idempotencyKey);
 
+    Optional<TokenEntity> findByQueueDayIdAndCallKey(UUID queueDayId, UUID callKey);
+
     Optional<TokenEntity> findFirstByQueueDayIdAndPhoneHashAndStatusIn(
             UUID queueDayId, byte[] phoneHash, Collection<TokenStatus> statuses);
 

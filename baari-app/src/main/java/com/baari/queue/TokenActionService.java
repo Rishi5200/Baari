@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -86,15 +87,24 @@ public class TokenActionService {
      * @param doctorId who is calling. A DOCTOR always calls for themselves (leave null); for a
      *     SINGLE queue it defaults to the queue's doctor; for a POOL queue reception must say which
      *     doctor is free.
+     * @param idempotencyKey one key per press of the button, or null. A repeat of a request that
+     *     already went through returns the patient it called instead of calling another (ADR 0024).
      * @throws NoOneWaitingException if nobody is waiting
      */
     @Transactional
-    public StaffTokenView callNext(StaffPrincipal caller, UUID queueId, UUID doctorId) {
+    public StaffTokenView callNext(StaffPrincipal caller, UUID queueId, UUID doctorId, UUID idempotencyKey) {
         QueueInfo info = access.requireStaff(caller, queueId);
         UUID doctor = callingDoctor(caller, info, doctorId);
         Instant now = clock.instant();
         QueueDayEntity day =
                 days.lockByQueueIdAndServiceDate(queueId, today(info)).orElseThrow(QueueNotOpenedException::new);
+        if (idempotencyKey != null) {
+            // Under the day lock, so a retry that overlaps the first request waits and then finds it.
+            Optional<TokenEntity> already = tokens.findByQueueDayIdAndCallKey(day.getId(), idempotencyKey);
+            if (already.isPresent()) {
+                return view(info, already.get());
+            }
+        }
         if (day.getStatus() == QueueDayStatus.CLOSED) {
             throw new QueueClosedException();
         }
@@ -111,6 +121,7 @@ public class TokenActionService {
 
         TokenEntity token = byId.get(decision.token().id());
         token.call(doctor, now, false);
+        token.rememberCallKey(idempotencyKey);
         day.recordPolicyState(decision.stateAfter().consecutivePriorityServed());
         long seq = events.append(
                 day,
@@ -123,6 +134,12 @@ public class TokenActionService {
         events.publish(
                 new TokenCalled(Ids.newId(), now, day.getClinicId(), day.getId(), seq, token.getId(), doctor, false));
         return view(info, token);
+    }
+
+    /** {@link #callNext(StaffPrincipal, UUID, UUID, UUID)} without a retry key: every call is a new one. */
+    @Transactional
+    public StaffTokenView callNext(StaffPrincipal caller, UUID queueId, UUID doctorId) {
+        return callNext(caller, queueId, doctorId, null);
     }
 
     /**

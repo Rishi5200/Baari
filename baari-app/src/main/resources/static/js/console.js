@@ -16,6 +16,8 @@
   // button press does not, so the last value stays until the next stream snapshot.
   let estimates = {};
   let toastTimer = null;
+  let callBusy = false; // a call-next is on its way, or was pressed a moment ago
+  const CALL_PAUSE_MS = 1500;
 
   // --- talking to the server ---
 
@@ -28,8 +30,8 @@
   }
 
   /** POSTs JSON with the CSRF token. Resolves to the parsed body; rejects with the ProblemDetail. */
-  async function post(path, body) {
-    const headers = { 'Content-Type': 'application/json' };
+  async function post(path, body, extraHeaders) {
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, extraHeaders);
     headers[csrfHeader] = csrfToken;
     const response = await fetch(api + path, {
       method: 'POST',
@@ -155,7 +157,7 @@
     byId('day-pause').hidden = status !== 'OPEN';
     byId('day-resume').hidden = status !== 'PAUSED';
     byId('day-close').hidden = status !== 'OPEN' && status !== 'PAUSED';
-    byId('call-next').disabled = status === 'NOT_OPENED' || status === 'CLOSED';
+    showCallButton();
     byId('walkin').querySelector('button').disabled = status === 'NOT_OPENED' || status === 'CLOSED';
 
     fill('list-called', board.called, function (t) {
@@ -193,7 +195,40 @@
     });
   });
 
-  function callNext() { act('/queues/' + queueId + '/call-next', doctorId()); }
+  function showCallButton() {
+    const running = board && board.day && board.day.status !== 'CLOSED';
+    byId('call-next').disabled = callBusy || !running;
+  }
+
+  /**
+   * One press calls one patient. The button rests for a moment after each press, so a double click
+   * is one press. All tries of a press carry the same key, so when the answer to the first one got
+   * lost the server returns the patient it already called instead of calling another.
+   */
+  async function callNext() {
+    if (callBusy) { return; }
+    callBusy = true;
+    showCallButton();
+    const key = { 'Idempotency-Key': uuid() };
+    try {
+      for (let tries = 1; ; tries++) {
+        try {
+          await post('/queues/' + queueId + '/call-next', doctorId(), key);
+          break;
+        } catch (problem) {
+          const answered = problem.status !== undefined; // a ProblemDetail: the server said no
+          if (answered || tries === 3) {
+            toast((answered && problem.detail) || T.error);
+            break;
+          }
+          await new Promise(function (resolve) { setTimeout(resolve, 500); });
+        }
+      }
+    } finally {
+      refresh();
+      setTimeout(function () { callBusy = false; showCallButton(); }, CALL_PAUSE_MS);
+    }
+  }
   byId('call-next').addEventListener('click', callNext);
 
   byId('walkin').addEventListener('submit', async function (event) {
@@ -218,7 +253,8 @@
 
   document.addEventListener('keydown', function (event) {
     const target = event.target;
-    if (event.ctrlKey || event.metaKey || event.altKey) { return; }
+    // repeat: the key is being held down, which must not press the button again and again
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) { return; }
     if (target.matches('input, select, textarea')) { return; }
     if (event.key === 'n' || event.key === 'N') {
       event.preventDefault();
