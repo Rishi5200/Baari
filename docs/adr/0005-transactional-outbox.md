@@ -1,6 +1,6 @@
 # 0005. Transactional outbox for Kafka
 
-Date: 2026-11-14 · Status: Accepted
+Date: 2026-11-14 · Status: Accepted · The relay's locking and order changed in ADR 0023
 
 ## Context
 Queue changes (joined, called, completed, day closed, …) must reach other parts of the system:
@@ -14,7 +14,7 @@ Every queue change writes its domain event (`QueueEvent` records, PLAN §11.1) t
 `outbox_event` table in the same database transaction as the change itself (`EventLog.publish`).
 The row's id is the event id, the aggregate is the queue day, and the partition key is the queue
 day id, so Kafka keeps the events of one queue day in order. In Phase 5 an `OutboxRelay` reads
-unpublished rows with `FOR UPDATE SKIP LOCKED` (safe on several instances), sends them to
+unpublished rows (one instance at a time, ADR 0023), sends them to
 `baari.queue-events`, waits for the ack and marks them published. Delivery is at-least-once, so
 consumers dedupe on the event id (`processed_event`).
 

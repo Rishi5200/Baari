@@ -1,6 +1,6 @@
 # 0011. Outbox relay, Kafka consumers with dedup, and notifications
 
-Date: 2026-11-20 · Status: Accepted
+Date: 2026-11-20 · Status: Accepted · Decision 2 changed by ADR 0023
 
 ## Context
 Phase 5 (PLAN §11) sends queue events to Kafka and turns them into patient notifications. A queue
@@ -11,8 +11,8 @@ Kafka delivers at least once.
 1. **Transactional outbox, not a Kafka send inside the transaction.** A queue change and its event
    row commit together (Phase 2). Sending to Kafka inside the transaction is a dual write: either
    the send or the commit can succeed alone. With the outbox, a Kafka outage only delays delivery.
-2. **`OutboxRelay`** runs every 500 ms, claims up to 100 unpublished rows with
-   `FOR UPDATE SKIP LOCKED` (several instances never send the same row at once), sends each with
+2. **`OutboxRelay`** runs every 500 ms, reads up to 100 unpublished rows (first with
+   `FOR UPDATE SKIP LOCKED`; since ADR 0023 one instance relays at a time), sends each with
    the day id as key (one queue day stays in one partition, so in order), and marks it published.
    At the first failed send it stops the batch (order is kept), counts the attempt and retries next
    cycle. Rows sent more than 7 days ago are deleted nightly. Gauge `baari.outbox.lag.seconds` is
@@ -47,8 +47,7 @@ Kafka delivers at least once.
 7. **Channels** implement `NotificationChannel` (`name`, `canReach`, `send`). The planner creates a
    row for each channel that can reach the token. `LogChannel` (dev and test, setting
    `baari.notifications.log-enabled`) and an `SmsChannel` stub that reaches nobody (Indian SMS
-   providers need DLT template registration). The Telegram channel is built later (its bot token
-   comes from the project owner).
+   providers need DLT template registration). The Telegram channel came later (ADR 0022).
 8. **Language.** The token stores the language of the page the patient joined on (`token.language`,
    added 2026-12-23), and every message uses it. Walk-ins added by reception get English.
 9. **Test setup.** The relay test pauses the real Kafka container while rows are written, then
@@ -59,5 +58,5 @@ Kafka delivers at least once.
 - A Kafka outage delays notifications and actual-wait records but loses nothing.
 - Events can arrive twice or out of step with the database; consumers are safe against both.
 - `eta` and `notification` now depend on `events` (allowed module dependencies updated).
-- Known limits: no Telegram yet, notification sends under a row lock, and an actual
+- Known limits: notification sends under a row lock, and an actual
   wait could in theory arrive before its JOIN row exists (the relay delay makes this very unlikely).

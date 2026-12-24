@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,8 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Copies committed outbox rows to Kafka (PLAN §11.2, ADR 0011). The row was written in the same
  * transaction as the queue change, so nothing is lost if Kafka is down; the relay just catches up.
  *
- * <p>Safe on several instances: a batch is claimed with {@code FOR UPDATE SKIP LOCKED}, so two
- * relays never send the same row at once. Delivery is still at-least-once (a crash after the send
+ * <p>One instance relays at a time (an advisory lock), so the events of a queue day reach Kafka in the
+ * order they were written (ADR 0023). Delivery is still at-least-once (a crash after the send
  * but before the commit sends the row again), which is why consumers dedupe on the event id.
  */
 @Component
@@ -33,11 +34,14 @@ public class OutboxRelay {
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
     private static final int BATCH = 100;
     private static final Duration SEND_TIMEOUT = Duration.ofSeconds(10);
+    /** Any fixed number no other advisory lock in this database uses. */
+    static final long RELAY_LOCK = 7_223_001L;
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final KafkaTemplate<String, String> kafka;
     private final Clock clock;
+    private final AtomicBoolean running = new AtomicBoolean();
 
     OutboxRelay(
             JdbcClient jdbc,
@@ -56,28 +60,50 @@ public class OutboxRelay {
 
     private record Row(UUID id, String key, String type, String payload) {}
 
+    /**
+     * Runs on a thread of its own: the scheduler has one thread for all fixed-delay jobs, and a send
+     * waits up to {@link #SEND_TIMEOUT} while Kafka is away. Never two runs at a time.
+     */
     @Scheduled(fixedDelayString = "${baari.events.relay-delay-ms:500}")
     void relay() {
+        if (!running.compareAndSet(false, true)) {
+            return;
+        }
+        Thread.ofVirtual().name("outbox-relay").start(() -> {
+            try {
+                drain();
+            } finally {
+                running.set(false);
+            }
+        });
+    }
+
+    private void drain() {
         try {
             while (relayBatch() == BATCH) {
-                // more waiting: keep going without sleeping
+                // a full batch went out, so more may be waiting: keep going without sleeping
             }
         } catch (RuntimeException e) {
-            // Kafka or the database is unavailable; the rows stay unpublished and the next run retries.
+            // The database is unavailable; the rows stay unpublished and the next run retries.
             log.warn("Outbox relay run failed: {}", e.toString());
         }
     }
 
-    /** Sends one batch. Returns how many rows were claimed. */
+    /**
+     * Sends one batch. Returns how many rows were sent, not how many were waiting: while Kafka is
+     * away that is 0, and the caller stops instead of trying again and again.
+     */
     int relayBatch() {
-        Integer claimed = tx.execute(status -> {
+        Integer sent = tx.execute(status -> {
+            if (!onlyRelay()) {
+                return 0;
+            }
             List<Row> rows = jdbc.sql("""
                             SELECT id, partition_key, event_type, CAST(payload AS text) AS payload
                               FROM outbox_event
                              WHERE published_at IS NULL
-                             ORDER BY created_at, id
+                             ORDER BY insert_order
                              LIMIT :limit
-                               FOR UPDATE SKIP LOCKED
                             """)
                     .param("limit", BATCH)
                     .query((rs, n) -> new Row(
@@ -86,19 +112,33 @@ public class OutboxRelay {
                             rs.getString("event_type"),
                             rs.getString("payload")))
                     .list();
+            int done = 0;
             for (Row row : rows) {
                 if (!send(row)) {
-                    // Keep order within the batch: stop at the first failure, retry from here next time.
+                    // Keep the order: stop at the first failure, retry from here next time.
                     break;
                 }
                 jdbc.sql("UPDATE outbox_event SET published_at = :now WHERE id = :id")
                         .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                         .param("id", row.id())
                         .update();
+                done++;
             }
-            return rows.size();
+            return done;
         });
-        return claimed == null ? 0 : claimed;
+        return sent == null ? 0 : sent;
+    }
+
+    /**
+     * True if this transaction is now the only one relaying. {@code SKIP LOCKED} would let a second
+     * instance send later rows of a queue day while the first still waits for Kafka with earlier ones.
+     * Postgres drops the lock when the transaction ends, also if the instance dies (ADR 0023).
+     */
+    private boolean onlyRelay() {
+        return jdbc.sql("SELECT pg_try_advisory_xact_lock(:key)")
+                .param("key", RELAY_LOCK)
+                .query(Boolean.class)
+                .single();
     }
 
     private boolean send(Row row) {

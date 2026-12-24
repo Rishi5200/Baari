@@ -2,9 +2,17 @@ package com.baari.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.baari.AbstractIntegrationTest;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -12,7 +20,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -27,6 +38,7 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -34,7 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The outbox relay, consumer dedup and the dead-letter topic against real Kafka (PLAN §12 Phase 5).
  * The relay runs on its normal schedule; tests insert outbox rows directly and watch the topic.
  */
-@Import(OutboxRelayIT.SideEffectConsumer.class)
+@Import({OutboxRelayIT.SideEffectConsumer.class, OutboxRelayIT.Ticker.class})
 @TestPropertySource(properties = {"spring.kafka.listener.auto-startup=true", "baari.events.group-prefix=relay-it-"})
 class OutboxRelayIT extends AbstractIntegrationTest {
 
@@ -49,6 +61,15 @@ class OutboxRelayIT extends AbstractIntegrationTest {
 
     @Autowired
     SideEffectConsumer sideEffects;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Autowired
+    ProcessedEvents processed;
+
+    @Autowired
+    Ticker ticker;
 
     private UUID insertOutbox(String payload) {
         UUID id = UUID.randomUUID();
@@ -129,6 +150,162 @@ class OutboxRelayIT extends AbstractIntegrationTest {
                         .isEqualTo(1)));
     }
 
+    /** A relay of its own, with a fake Kafka: what a second app instance would run. */
+    private OutboxRelay relayWith(KafkaTemplate<String, String> fakeKafka) {
+        return new OutboxRelay(jdbc, tx, fakeKafka, Clock.systemUTC(), new SimpleMeterRegistry());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static KafkaTemplate<String, String> fakeKafka() {
+        return mock(KafkaTemplate.class);
+    }
+
+    private static UUID idOf(ProducerRecord<String, String> record) {
+        return UUID.fromString(
+                new String(record.headers().lastHeader(EventHeaders.EVENT_ID).value(), StandardCharsets.UTF_8));
+    }
+
+    /** Waits for the relay lock, so the relays of other Spring contexts stay out until the rollback. */
+    private void holdRelayLock() {
+        jdbc.sql("SELECT 1 FROM pg_advisory_xact_lock(:key)")
+                .param("key", OutboxRelay.RELAY_LOCK)
+                .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * With more than a batch waiting and Kafka away, a run must end after the first failed send. It
+     * once went round and round, which kept every other scheduled job from running.
+     */
+    @Test
+    void aBigBacklogDoesNotKeepTheRelayBusyWhileKafkaIsDown() {
+        KafkaTemplate<String, String> down = fakeKafka();
+        when(down.send(any(ProducerRecord.class)))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("Kafka is down")));
+        OutboxRelay relay = relayWith(down);
+
+        // Rolled back, so no other relay ever sees these rows.
+        tx.executeWithoutResult(status -> {
+            holdRelayLock();
+            for (int i = 0; i < 120; i++) {
+                insertOutbox("{\"n\":" + i + "}");
+            }
+
+            assertThat(relay.relayBatch()).as("rows sent").isZero();
+            status.setRollbackOnly();
+        });
+
+        verify(down, times(1)).send(any(ProducerRecord.class));
+    }
+
+    @Test
+    void rowsAreSentInTheOrderTheyWereWrittenEvenIfTheirTimesDisagree() {
+        KafkaTemplate<String, String> up = fakeKafka();
+        List<UUID> sent = new ArrayList<>();
+        when(up.send(any(ProducerRecord.class))).thenAnswer(call -> {
+            sent.add(idOf(call.getArgument(0)));
+            return CompletableFuture.completedFuture(null);
+        });
+        OutboxRelay relay = relayWith(up);
+        List<UUID> written = new ArrayList<>();
+
+        tx.executeWithoutResult(status -> {
+            holdRelayLock();
+            for (int i = 0; i < 3; i++) {
+                UUID id = insertOutbox("{}");
+                jdbc.sql("UPDATE outbox_event SET created_at = created_at - make_interval(mins => :i) WHERE id = :id")
+                        .param("i", i)
+                        .param("id", id)
+                        .update();
+                written.add(id);
+            }
+            while (relay.relayBatch() == 100) {
+                // rows of other tests may be waiting before ours
+            }
+            status.setRollbackOnly();
+        });
+
+        assertThat(sent).containsSubsequence(written);
+    }
+
+    /** Two instances: while one waits for Kafka with a row, the other must not send a later one. */
+    @Test
+    void aSecondRelaySendsNothingWhileTheFirstIsStillSending() throws Exception {
+        CountDownLatch sending = new CountDownLatch(1);
+        CountDownLatch answer = new CountDownLatch(1);
+        KafkaTemplate<String, String> slow = fakeKafka();
+        when(slow.send(any(ProducerRecord.class))).thenAnswer(call -> {
+            sending.countDown();
+            answer.await();
+            return CompletableFuture.completedFuture(null);
+        });
+        KafkaTemplate<String, String> other = fakeKafka();
+        OutboxRelay first = relayWith(slow);
+        OutboxRelay second = relayWith(other);
+
+        Thread sender = Thread.ofVirtual()
+                .start(() -> tx.executeWithoutResult(status -> {
+                    holdRelayLock();
+                    insertOutbox("{}");
+                    first.relayBatch();
+                    status.setRollbackOnly();
+                }));
+        try {
+            assertThat(sending.await(30, TimeUnit.SECONDS)).isTrue();
+            UUID later = insertOutbox("{}");
+
+            assertThat(second.relayBatch()).isZero();
+            verify(other, never()).send(any(ProducerRecord.class));
+            assertThat(published(later)).isFalse();
+
+            answer.countDown();
+            await().atMost(Duration.ofSeconds(15)).until(() -> published(later));
+        } finally {
+            answer.countDown();
+            sender.join();
+        }
+    }
+
+    /** A dead Kafka must only delay events, not the other jobs that share the scheduler's thread. */
+    @Test
+    void otherScheduledJobsKeepRunningWhileKafkaIsDown() throws Exception {
+        KAFKA.getDockerClient().pauseContainerCmd(KAFKA.getContainerId()).exec();
+        try {
+            UUID id = insertOutbox("{}");
+            Thread.sleep(1000); // the relay is now waiting for Kafka
+            int before = ticker.ticks.get();
+            Thread.sleep(3000);
+            assertThat(published(id)).isFalse();
+            assertThat(ticker.ticks.get() - before)
+                    .as("runs of a 100 ms job in 3 s")
+                    .isGreaterThan(10);
+        } finally {
+            KAFKA.getDockerClient().unpauseContainerCmd(KAFKA.getContainerId()).exec();
+        }
+    }
+
+    @Test
+    void oldClaimsAreForgottenAndRecentOnesKept() {
+        UUID old = UUID.randomUUID();
+        UUID recent = UUID.randomUUID();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        for (var claim :
+                Map.of(old, now.minusDays(31), recent, now.minusDays(8)).entrySet()) {
+            jdbc.sql("INSERT INTO processed_event (consumer, event_id, processed_at) VALUES ('cleanup-it', :id, :at)")
+                    .param("id", claim.getKey())
+                    .param("at", claim.getValue())
+                    .update();
+        }
+
+        processed.cleanup();
+
+        assertThat(jdbc.sql("SELECT event_id FROM processed_event WHERE consumer = 'cleanup-it'")
+                        .query(UUID.class)
+                        .list())
+                .contains(recent)
+                .doesNotContain(old);
+    }
+
     @Test
     void theSameEventDeliveredTwiceHasItsSideEffectOnce() {
         UUID id = UUID.randomUUID();
@@ -163,6 +340,18 @@ class OutboxRelayIT extends AbstractIntegrationTest {
 
         assertThat(sideEffects.seen(id)).as("tried the first time and retried").isGreaterThanOrEqualTo(3);
         assertThat(sideEffects.count(id)).isZero();
+    }
+
+    /** Some other scheduled job of the app. */
+    @TestConfiguration
+    static class Ticker {
+
+        private final AtomicInteger ticks = new AtomicInteger();
+
+        @Scheduled(fixedDelay = 100)
+        void tick() {
+            ticks.incrementAndGet();
+        }
     }
 
     /** A stand-in consumer: claims the event, then "does" a side effect (a counter). Fails on poison. */

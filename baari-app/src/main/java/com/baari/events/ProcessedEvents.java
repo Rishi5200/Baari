@@ -1,10 +1,12 @@
 package com.baari.events;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,12 +20,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class ProcessedEvents {
 
+    static final Duration KEEP = Duration.ofDays(30);
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
     ProcessedEvents(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
+    }
+
+    /**
+     * Forgets claims older than a month. Kafka keeps messages for a week, so an event this old can't
+     * be delivered again.
+     */
+    @Scheduled(cron = "${baari.events.cleanup-cron:0 17 3 * * *}")
+    void cleanup() {
+        jdbc.sql("DELETE FROM processed_event WHERE processed_at < :cutoff")
+                .param("cutoff", OffsetDateTime.ofInstant(clock.instant().minus(KEEP), ZoneOffset.UTC))
+                .update();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
