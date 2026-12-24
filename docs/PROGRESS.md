@@ -171,6 +171,7 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 
 - [x] Doctors' weekly hours (2026-12-24, ADR 0020; the user decided that patients may join before the doctor arrives and wait from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
 - [x] The demo's 42% "inside the estimate" (2026-12-24, ADR 0021): the score used the exact range, not the rounded one patients read (63% by that), and the nightly calibration had never run because the demo is off at 02:45 UTC. Now `eta_prediction.in_shown_range` (V10, `EtaDisplay.holds`) is used everywhere, and calibration also runs at startup, still once a day. Backtest: 67% overall, 65% on joining.
+- [x] PII retention also runs at startup (2026-12-24), so a machine that is off at night still deletes names and phones after 30 days. `RotatingQrAndRetentionIT`: made up at startup, not before it is due, a failure does not stop the app.
 
 ## Next
 1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.

@@ -40,6 +40,7 @@ this phase: the last-admin guard and locking down `/actuator/prometheus`.
    tokens older than 30 days, in batches with `SKIP LOCKED`, and bumps the token's version so a stale
    JPA entity cannot write them back. It publishes `PiiPurged` in the same transaction; the
    notification module deletes the Telegram links of those tokens.
+   Since 2026-12-24 it also runs when the app starts, for machines that are off at night.
 9. **Observability.** Prod logs are one ECS JSON object per line (`application-prod.yml`) with
    `clinicId`, `staffUserId` and `queueDayId` from the MDC. New metrics `baari.tokens.issued` and
    `baari.wait.actual.seconds` (histogram) feed the provisioned Grafana dashboard; Prometheus

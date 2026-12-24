@@ -10,7 +10,9 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -24,6 +26,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Works in batches with {@code FOR UPDATE SKIP LOCKED}, so two instances share the work and a
  * long backlog never holds one huge transaction.
+ *
+ * <p>Also runs when the app starts: on a machine that is off every night the data would otherwise
+ * never be deleted.
  */
 @Component
 class PiiRetentionJob {
@@ -51,6 +56,16 @@ class PiiRetentionJob {
         this.events = events;
         this.clock = clock;
         this.retention = Duration.ofDays(retentionDays);
+    }
+
+    /** A failure must not stop the app from starting; the nightly run tries again. */
+    @EventListener(ApplicationReadyEvent.class)
+    void atStartup() {
+        try {
+            nightly();
+        } catch (RuntimeException e) {
+            log.error("Retention: the run at startup failed, personal data past its period may remain", e);
+        }
     }
 
     @Scheduled(cron = "${baari.privacy.retention-cron:0 40 3 * * *}")

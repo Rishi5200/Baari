@@ -1,6 +1,7 @@
 package com.baari.queue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.baari.AbstractIntegrationTest;
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Phase 8 "Done when": rotating QR windows (PLAN §9.3) and the PII retention job (PLAN §9.4). */
 class RotatingQrAndRetentionIT extends AbstractIntegrationTest {
@@ -184,6 +187,34 @@ class RotatingQrAndRetentionIT extends AbstractIntegrationTest {
                         SELECT patient_name, phone_enc, phone_hash, phone_last4, pii_purged_at, joined_at, status
                           FROM token WHERE id = ?
                         """).param(tokenId).query().singleRow();
+    }
+
+    @Test
+    void aMissedNightIsMadeUpWhenTheAppStarts() {
+        IssuedToken old = tokens.join(staticQueue, join("Asha Verma", "+919876543210", null, null));
+        CLOCK.advance(Duration.ofDays(29));
+        retention.atStartup();
+        assertThat(row(old.tokenId()).get("patient_name")).as("not due yet").isEqualTo("Asha Verma");
+
+        CLOCK.advance(Duration.ofDays(2));
+        retention.atStartup();
+
+        assertThat(row(old.tokenId()).get("patient_name")).isNull();
+        assertThat(row(old.tokenId()).get("phone_enc")).isNull();
+    }
+
+    @Test
+    void aFailedRunAtStartupDoesNotStopTheApp() {
+        TransactionTemplate broken = new TransactionTemplate() {
+            @Override
+            public <T> T execute(TransactionCallback<T> action) {
+                throw new IllegalStateException("database not reachable");
+            }
+        };
+        PiiRetentionJob job = new PiiRetentionJob(jdbc, broken, event -> {}, CLOCK, 30);
+
+        assertThatThrownBy(job::nightly).isInstanceOf(IllegalStateException.class);
+        assertThatCode(job::atStartup).doesNotThrowAnyException();
     }
 
     @Test
