@@ -164,6 +164,70 @@ class StaffLoginIT extends AbstractIntegrationTest {
         loginFails(receptionist, PASSWORD);
     }
 
+    /** A receptionist with an open session, created by the clinic admin. */
+    private UUID createReceptionist(String user) {
+        return staffAdmin
+                .create(admin, new NewStaffUser(user, PASSWORD, StaffRole.RECEPTIONIST, null))
+                .id();
+    }
+
+    private Cookie login(String user, String password) throws Exception {
+        return mvc.perform(formLogin().user(user).password(password))
+                .andExpect(authenticated().withUsername(user))
+                .andReturn()
+                .getResponse()
+                .getCookie("SESSION");
+    }
+
+    private void isLoggedOut(Cookie session) throws Exception {
+        mvc.perform(get("/").cookie(session)).andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    void disablingAUserEndsTheirOpenSessionsAndNobodyElses() throws Exception {
+        String user = "rec-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = createReceptionist(user);
+        Cookie phone = login(user, PASSWORD);
+        Cookie desk = login(user, PASSWORD);
+        Cookie other = login(username, PASSWORD);
+        mvc.perform(get("/").cookie(desk)).andExpect(status().isOk());
+
+        staffAdmin.setEnabled(admin, id, false);
+
+        isLoggedOut(phone);
+        isLoggedOut(desk);
+        mvc.perform(get("/").cookie(other)).andExpect(status().isOk());
+    }
+
+    @Test
+    void changingARoleEndsTheSessionThatStillHasTheOldRole() throws Exception {
+        String user = "adm-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = staffAdmin
+                .create(admin, new NewStaffUser(user, PASSWORD, StaffRole.CLINIC_ADMIN, null))
+                .id();
+        Cookie session = login(user, PASSWORD);
+        mvc.perform(get("/admin/staff").cookie(session)).andExpect(status().isOk());
+
+        staffAdmin.changeRole(admin, id, StaffRole.CLINIC_ADMIN, null); // nothing changed
+        mvc.perform(get("/admin/staff").cookie(session)).andExpect(status().isOk());
+
+        staffAdmin.changeRole(admin, id, StaffRole.RECEPTIONIST, null);
+        isLoggedOut(session);
+        mvc.perform(get("/admin/staff").cookie(login(user, PASSWORD))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAdminResettingAPasswordEndsSessionsOpenedWithTheOldOne() throws Exception {
+        String user = "rec-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = createReceptionist(user);
+        Cookie session = login(user, PASSWORD);
+
+        staffAdmin.resetPassword(admin, id, "brand-new-pass");
+
+        isLoggedOut(session);
+        login(user, "brand-new-pass");
+    }
+
     @Test
     void loginWithoutCsrfTokenIsRejected() throws Exception {
         mvc.perform(post("/login").param("username", username).param("password", PASSWORD))

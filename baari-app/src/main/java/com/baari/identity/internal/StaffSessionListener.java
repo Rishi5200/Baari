@@ -1,6 +1,7 @@
 package com.baari.identity.internal;
 
 import com.baari.clinic.OwnPasswordCheckFailed;
+import com.baari.clinic.StaffAccessChanged;
 import com.baari.clinic.StaffPasswordChanged;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -16,19 +17,20 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Session and lockout side of changing one's own password (ADR 0016). Sessions are found by user
+ * Ends sessions when a staff login changes: the user's own password change (ADR 0016), or an admin
+ * who disables the login, changes its role or resets its password (ADR 0007). Sessions are found by user
  * name through Spring Session's principal index, which is why the Redis repository is the indexed one
  * ({@code spring.session.data.redis.repository-type: indexed}).
  */
 @Component
-class PasswordChangeListener {
+class StaffSessionListener {
 
-    private static final Logger log = LoggerFactory.getLogger(PasswordChangeListener.class);
+    private static final Logger log = LoggerFactory.getLogger(StaffSessionListener.class);
 
     private final LoginAttempts loginAttempts;
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
-    PasswordChangeListener(LoginAttempts loginAttempts, FindByIndexNameSessionRepository<? extends Session> sessions) {
+    StaffSessionListener(LoginAttempts loginAttempts, FindByIndexNameSessionRepository<? extends Session> sessions) {
         this.loginAttempts = loginAttempts;
         this.sessions = sessions;
     }
@@ -60,6 +62,17 @@ class PasswordChangeListener {
         loginAttempts.recordSuccess(username);
         int ended = endSessions(username, currentSessionId());
         log.info("Password changed for {}; ended {} other session(s)", username, ended);
+    }
+
+    /**
+     * The user is out at once, on every instance. The session making the change is only kept for an
+     * admin who resets their own password from the staff page.
+     */
+    @TransactionalEventListener
+    void onAccessChanged(StaffAccessChanged event) {
+        String username = StaffUserDetailsService.normalise(event.username());
+        int ended = endSessions(username, currentSessionId());
+        log.info("Access of {} changed; ended {} session(s)", username, ended);
     }
 
     private int endSessions(String username, String keep) {

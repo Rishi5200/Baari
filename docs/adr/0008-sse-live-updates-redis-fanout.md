@@ -36,7 +36,7 @@ networks: connections drop and reconnect all the time.
   board query does the clinic and role check), the TV stream by the display key (compared by
   SHA-256 in constant time; a wrong key and an unknown queue are both 404).
 - **No htmx.** PLAN lists htmx for staff actions. Adding it would mean vendoring a third-party
-  script, which needs approval; the console uses `fetch()` and small vanilla JS instead (the
+  script for little gain; the console uses `fetch()` and small vanilla JS instead (the
   server stays the single source of truth, and the board is redrawn from the snapshot). Easy to
   swap later.
 
@@ -50,8 +50,8 @@ networks: connections drop and reconnect all the time.
 - Bad: each connection rebuilds its own snapshot (a few queries per token stream). Fine for a
   clinic; for hundreds of patients on one queue the per-queue part should be cached per flush
   (follow-up for Phase 8, measure first with the k6 script).
-- Follow-up: a staff session that expires while a stream is open is not noticed until the next
-  push fails the access check.
+- A staff stream checks before every update that the login session still exists, and closes if not
+  (2026-12-24). A quiet queue sends an update every minute, so that is the longest it can take.
 
 ## Alternatives considered
 - WebSocket: two-way is not needed; more moving parts.

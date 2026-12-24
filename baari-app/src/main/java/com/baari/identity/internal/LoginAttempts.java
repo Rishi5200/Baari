@@ -50,7 +50,10 @@ class LoginAttempts {
     boolean recordFailure(String username) {
         String failKey = failKey(username);
         Long failures = redis.opsForValue().increment(failKey);
-        if (failures != null && failures == 1) {
+        Long ttl = redis.getExpire(failKey);
+        if (ttl != null && ttl < 0) {
+            // Checked every time, not only on the first failure: a crash between the two commands
+            // would otherwise leave a count that never expires.
             redis.expire(failKey, LOCK_DURATION);
         }
         if (failures != null && failures >= MAX_FAILURES) {

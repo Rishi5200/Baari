@@ -10,10 +10,12 @@ import com.baari.clinic.CreatedQueue;
 import com.baari.clinic.DoctorAdminService;
 import com.baari.clinic.DoctorDetails;
 import com.baari.clinic.NewClinic;
+import com.baari.clinic.NewStaffUser;
 import com.baari.clinic.QrMode;
 import com.baari.clinic.QueueAdminService;
 import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
+import com.baari.clinic.StaffAdminService;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.queue.IssuedToken;
@@ -28,7 +30,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.CookieManager;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -39,6 +43,8 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,6 +100,10 @@ class StreamIT extends AbstractIntegrationTest {
     @Autowired
     JsonMapper json;
 
+    @Autowired
+    StaffAdminService staffAdmin;
+
+    StaffPrincipal clinicAdminUser;
     StaffPrincipal receptionist;
     StaffPrincipal doctor;
     UUID queueId;
@@ -109,6 +119,7 @@ class StreamIT extends AbstractIntegrationTest {
                 new NewClinic("clinic-" + suffix, "Stream Clinic", "Asia/Kolkata", "adm-" + suffix, "s3cret-pass"));
         StaffPrincipal admin =
                 new StaffPrincipal(UUID.randomUUID(), "adm-" + suffix, StaffRole.CLINIC_ADMIN, clinic.id(), null);
+        clinicAdminUser = admin;
         receptionist =
                 new StaffPrincipal(UUID.randomUUID(), "rec-" + suffix, StaffRole.RECEPTIONIST, clinic.id(), null);
         UUID doctorId = doctorAdmin
@@ -205,6 +216,32 @@ class StreamIT extends AbstractIntegrationTest {
         assertThat(raw).doesNotContain("Secret").doesNotContain("Patient").doesNotContain("patientName");
     }
 
+    /** The stream was opened with a valid login, so it has to notice by itself that the login ended. */
+    @Test
+    void aStaffStreamEndsWhenTheUserIsDisabled() throws Exception {
+        String user = "desk-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID userId = staffAdmin
+                .create(clinicAdminUser, new NewStaffUser(user, "s3cret-pass", StaffRole.RECEPTIONIST, null))
+                .id();
+        HttpClient browser =
+                HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+        login(browser, user, "s3cret-pass");
+        String path = "/api/staff/queues/" + queueId + "/stream";
+        client = open(browser, url(path));
+        assertThat(client.nextSnapshot(Duration.ofSeconds(5)).get("waiting")).isEmpty();
+
+        staffAdmin.setEnabled(clinicAdminUser, userId, false);
+        walkIn("Secret Patient");
+
+        await().atMost(Duration.ofSeconds(5)).until(client::ended);
+        assertThat(client.pollSnapshot(Duration.ofMillis(100)))
+                .as("no snapshot after the login ended")
+                .isNull();
+        HttpRequest again = HttpRequest.newBuilder(URI.create(url(path))).build();
+        assertThat(browser.send(again, HttpResponse.BodyHandlers.discarding()).statusCode())
+                .isEqualTo(401);
+    }
+
     @Test
     void unknownTokenAndAnonymousStaffStreamAreRefused() throws Exception {
         assertThat(status("/api/public/tokens/doesnotexist0000000000/stream")).isEqualTo(404);
@@ -260,7 +297,29 @@ class StreamIT extends AbstractIntegrationTest {
         }
     }
 
+    private void login(HttpClient browser, String user, String password) throws IOException, InterruptedException {
+        String page = browser.send(
+                        HttpRequest.newBuilder(URI.create(url("/login"))).build(), HttpResponse.BodyHandlers.ofString())
+                .body();
+        Matcher csrf = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(page);
+        assertThat(csrf.find()).as("CSRF token on the login page").isTrue();
+        String form = "username=" + user + "&password=" + password + "&_csrf="
+                + URLEncoder.encode(csrf.group(1), StandardCharsets.UTF_8);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url("/login")))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form))
+                .build();
+        assertThat(browser.send(request, HttpResponse.BodyHandlers.discarding())
+                        .headers()
+                        .firstValue("Location"))
+                .hasValueSatisfying(to -> assertThat(to).doesNotContain("login"));
+    }
+
     private SseClient open(String url) throws IOException, InterruptedException {
+        return open(http, url);
+    }
+
+    private SseClient open(HttpClient http, String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .header("Accept", "text/event-stream")
                 .GET()
@@ -276,6 +335,7 @@ class StreamIT extends AbstractIntegrationTest {
         private final BlockingQueue<String> events = new LinkedBlockingQueue<>();
         private final InputStream body;
         private final JsonMapper json;
+        private volatile boolean ended;
 
         SseClient(InputStream body, JsonMapper json) {
             this.body = body;
@@ -294,6 +354,11 @@ class StreamIT extends AbstractIntegrationTest {
             } catch (IOException e) {
                 // stream closed
             }
+            ended = true;
+        }
+
+        boolean ended() {
+            return ended;
         }
 
         String nextRaw(Duration timeout) throws InterruptedException {

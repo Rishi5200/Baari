@@ -3,7 +3,7 @@
 Date: 2026-11-14 · Status: Accepted
 
 ## Context
-Staff (receptionists, doctors, clinic admins) use a server-rendered Thymeleaf + htmx console on
+Staff (receptionists, doctors, clinic admins) use a server-rendered Thymeleaf console on
 one domain. They need to log in, stay logged in through a 12-hour shift, and be locked out or
 disabled immediately when an admin says so. The app may run as more than one instance behind a
 proxy, so login state can't live in one JVM's memory.
@@ -16,12 +16,14 @@ is a POST that deletes the session. The logged-in `StaffPrincipal` is read from 
 `TenantContext`; the password hash is erased before the session is stored.
 
 ## Consequences
-- Good: revocation is instant (delete the session in Redis). Disabling a user or ending a
-  session needs no token blacklist.
+- Good: revocation is instant (delete the session in Redis), without a token blacklist. Disabling a
+  user, changing their role or doctor, and resetting their password end all their sessions once the
+  change is committed (`StaffSessionListener`, 2026-12-24). An open live board checks that its
+  session still exists before every update, so it closes too.
 - Good: nothing for the browser JavaScript to store or leak; the cookie is HttpOnly.
 - Good: works across instances because every instance reads the same Redis.
 - Bad: every request reads the session from Redis (sub-millisecond on the same host, fine here).
-- Bad: cookies mean CSRF protection is mandatory. htmx sends the token from a meta tag.
+- Bad: cookies mean CSRF protection is mandatory. The page's scripts send the token from a meta tag.
 - Follow-up: the session is Java-serialized, so `StaffPrincipal`/`StaffUserDetails` carry a
   `serialVersionUID`; changing their fields logs everyone out once, which is acceptable.
 

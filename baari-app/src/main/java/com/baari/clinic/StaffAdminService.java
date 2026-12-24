@@ -14,7 +14,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,13 +30,19 @@ public class StaffAdminService {
     private final StaffUserRepository staff;
     private final DoctorRepository doctors;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     StaffAdminService(
-            StaffUserRepository staff, DoctorRepository doctors, PasswordEncoder passwordEncoder, Clock clock) {
+            StaffUserRepository staff,
+            DoctorRepository doctors,
+            PasswordEncoder passwordEncoder,
+            ApplicationEventPublisher events,
+            Clock clock) {
         this.staff = staff;
         this.doctors = doctors;
         this.passwordEncoder = passwordEncoder;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -78,14 +86,20 @@ public class StaffAdminService {
         if (role != StaffRole.CLINIC_ADMIN) {
             guardLastAdmin(caller, user, clinicId, "change the role of");
         }
+        boolean changed = user.getRole() != role || !Objects.equals(user.getDoctorId(), doctorId);
         user.changeRole(role, doctorId);
+        if (changed) {
+            accessChanged(user);
+        }
         return user.toView();
     }
 
     @Transactional
     public void resetPassword(StaffPrincipal caller, UUID userId, @NotBlank @Size(min = 8, max = 72) String password) {
         UUID clinicId = Permissions.requireClinicAdmin(caller);
-        find(userId, clinicId).changePasswordHash(passwordEncoder.encode(password));
+        StaffUserEntity user = find(userId, clinicId);
+        user.changePasswordHash(passwordEncoder.encode(password));
+        accessChanged(user);
     }
 
     @Transactional
@@ -96,7 +110,14 @@ public class StaffAdminService {
             guardLastAdmin(caller, user, clinicId, "disable");
         }
         user.setEnabled(enabled);
+        if (!enabled) {
+            accessChanged(user);
+        }
         return user.toView();
+    }
+
+    private void accessChanged(StaffUserEntity user) {
+        events.publishEvent(new StaffAccessChanged(user.getId(), user.getUsername()));
     }
 
     /**

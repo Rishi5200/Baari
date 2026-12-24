@@ -1,11 +1,16 @@
 package com.baari.realtime;
 
 import com.baari.clinic.StaffPrincipal;
+import com.baari.common.ForbiddenException;
 import com.baari.eta.EtaService;
 import com.baari.queue.QueueQueryService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
 import org.springframework.http.MediaType;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -25,8 +30,10 @@ class StreamApi {
     private final SseHub hub;
     private final QueueQueryService queries;
     private final EtaService eta;
+    private final SessionRepository<? extends Session> sessions;
 
-    StreamApi(SseHub hub, QueueQueryService queries, EtaService eta) {
+    StreamApi(SseHub hub, QueueQueryService queries, EtaService eta, SessionRepository<? extends Session> sessions) {
+        this.sessions = sessions;
         this.eta = eta;
         this.hub = hub;
         this.queries = queries;
@@ -40,9 +47,29 @@ class StreamApi {
     }
 
     @GetMapping(path = "/api/staff/queues/{queueId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    SseEmitter staff(StaffPrincipal caller, @PathVariable UUID queueId, HttpServletResponse response) {
+    SseEmitter staff(
+            StaffPrincipal caller,
+            @PathVariable UUID queueId,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         noBuffering(response);
-        return hub.subscribe(queueId, "staff", () -> eta.staffBoard(caller, queueId));
+        HttpSession session = request.getSession(false);
+        String sessionId = session == null ? null : session.getId();
+        return hub.subscribe(queueId, "staff", () -> {
+            requireLiveSession(sessionId);
+            return eta.staffBoard(caller, queueId);
+        });
+    }
+
+    /**
+     * A stream outlives the request that opened it, so it must notice by itself that the login has
+     * ended (logged out, disabled, role changed). Checked for every snapshot, which is at least once a
+     * minute; the hub closes the stream when this throws.
+     */
+    private void requireLiveSession(String sessionId) {
+        if (sessionId != null && sessions.findById(sessionId) == null) {
+            throw new ForbiddenException();
+        }
     }
 
     @GetMapping(path = "/api/display/queues/{queueId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
