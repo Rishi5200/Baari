@@ -172,12 +172,12 @@ That also skips `ModularityTest` (Modulith verify, a unit test) and the JaCoCo 1
 - [x] Doctors' weekly hours (2026-12-24, ADR 0020; the user decided that patients may join before the doctor arrives and wait from the start time): up to two sessions per weekday on the doctor form (`WorkingHours`, V9), `DoctorPresence` (pure, 100% branch rule), `QueueProjector` counts from the start time, "The doctor starts at 9:30 am" on the join page, token page and TV (English, Hindi), come-back alerts due 20 minutes before the start, live pages refreshed once a minute in a quiet queue. Backtest option `--sessions 09:30-13:30,17:00-20:00`; early joiners' error 27.9 to 17.6 min.
 - [x] The demo's 42% "inside the estimate" (2026-12-24, ADR 0021): the score used the exact range, not the rounded one patients read (63% by that), and the nightly calibration had never run because the demo is off at 02:45 UTC. Now `eta_prediction.in_shown_range` (V10, `EtaDisplay.holds`) is used everywhere, and calibration also runs at startup, still once a day. Backtest: 67% overall, 65% on joining.
 - [x] PII retention also runs at startup (2026-12-24), so a machine that is off at night still deletes names and phones after 30 days. `RotatingQrAndRetentionIT`: made up at startup, not before it is due, a failure does not stop the app.
-- [x] Telegram alerts (2026-12-24, ADR 0022; the user chose polling over the planned webhook): button on the token page, `TelegramBot` (long polling, one poller through a Redis lease), `TelegramLinks`, `TelegramChannel`, sending on its own thread. Tests against `FakeTelegram`: `TelegramApiTest` (6), `TelegramIT` (8). Not yet tried with the real Telegram.
+- [x] Telegram alerts (2026-12-24, ADR 0022; the user chose polling over the planned webhook): button on the token page, `TelegramBot` (long polling, one poller through a Redis lease), `TelegramLinks`, `TelegramChannel`, sending on its own thread. Tests against `FakeTelegram`: `TelegramApiTest` (6), `TelegramIT` (8). Tried with a real bot and chat on 2026-12-24: the link, the near-turn and the called alert were all accepted by Telegram on the first attempt, 4 seconds after they were planned.
 
 ## Next
 1. Phase 9 — public deploy: needs a VM and a domain from the user; then README GIF and live link, tag `phase-9`.
 2. Phase 10 — pilot.
-3. Telegram: a real bot token from the user, then the check on a real phone; tag `phase-5`.
+3. Telegram: the user confirms that both alerts showed up on the phone; then tag `phase-5`.
 4. Accuracy: estimates still lean short. Learning each doctor's usual late start is the next candidate (ADR 0020), once there is real data.
 
 ## Open questions for the user
