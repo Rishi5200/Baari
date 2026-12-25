@@ -571,7 +571,7 @@ one-hot encoded) and keep the same `MlEstimator` interface.
 ### 9.1 Authentication
 - Staff: Spring Security form login, BCrypt (strength 12), sessions in Redis (Spring Session),
   CSRF enabled (scripts send the token from a meta tag as a header), session fixation
-  protection, 12 h idle timeout, logout. Lock account for 15 min after 5 failed logins (Redis counter).
+  protection, 12 h idle timeout (1 h before login), logout. Lock account for 15 min after 5 failed logins (Redis counter).
 - Why sessions not JWT: server-rendered UI on one domain; sessions are simpler and revocable.
   ADR 0007. (JWT stays an option for a future mobile app.)
 - Disabling a user, changing their role or doctor, or resetting their password ends all their sessions.
@@ -588,13 +588,14 @@ one-hot encoded) and keep the same `MlEstimator` interface.
 
 ### 9.3 Abuse prevention
 - Rate limits (Bucket4j + Redis): join 30/min per IP and 3/day per phone per queue; token page
-  600/min per IP; login 10/min per IP. Return 429 with `Retry-After`. A whole waiting room can share
+  600/min per IP, the other public pages 600/min; login 10/min per IP. Return 429 with `Retry-After`. A whole waiting room can share
   one address, so the patient limits only stop floods (ADR 0014).
 - **Rotating QR** (`qr_mode=ROTATING`): the TV shows a QR whose URL includes
   `t=<window>&sig=<HMAC(qr_secret, queueId|window)>` with 60 s windows; join accepts the current
   and previous window. Stops people joining from home with a photo of an old poster.
   STATIC mode is for clinics without a TV.
 - Max open tokens per queue-day (setting, default 300) → "Queue full".
+- At most 10 live streams per token and instance; request bodies up to 64 KB (ADR 0029).
 - Honeypot field on the join form + minimum form-fill time (1.5 s) to deter dumb bots.
 
 ### 9.4 Privacy (designed with India's DPDP Act principles in mind: notice, consent, minimisation, retention)

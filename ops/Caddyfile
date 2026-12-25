@@ -5,6 +5,11 @@
 	@compressible not path */stream
 	encode @compressible zstd gzip
 
+	# No form or request of ours comes near this; without it anyone could send gigabytes (ADR 0029).
+	request_body {
+		max_size 64KB
+	}
+
 	# Stylesheet, scripts and pictures have a hash of their content in the address (ADR 0028). While
 	# a new version is rolled out, only the instances that already run it know its addresses: when one
 	# answers "not found", ask the other.

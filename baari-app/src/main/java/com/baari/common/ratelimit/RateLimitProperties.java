@@ -19,4 +19,5 @@ record RateLimitProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("30") @Min(1) int joinPerMinute,
         @DefaultValue("600") @Min(1) int tokenPagePerMinute,
+        @DefaultValue("600") @Min(1) int publicPagePerMinute,
         @DefaultValue("10") @Min(1) int loginPerMinute) {}

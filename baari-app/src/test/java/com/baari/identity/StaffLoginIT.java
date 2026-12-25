@@ -20,15 +20,19 @@ import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.common.MutableClock;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -61,6 +65,9 @@ class StaffLoginIT extends AbstractIntegrationTest {
 
     @Autowired
     StringRedisTemplate redis;
+
+    @Autowired
+    SessionRepository<? extends Session> sessions;
 
     String username;
     StaffPrincipal admin;
@@ -231,6 +238,44 @@ class StaffLoginIT extends AbstractIntegrationTest {
     @Test
     void loginWithoutCsrfTokenIsRejected() throws Exception {
         mvc.perform(post("/login").param("username", username).param("password", PASSWORD))
+                .andExpect(status().isForbidden())
+                .andExpect(unauthenticated());
+    }
+
+    /** Anyone can open the login page, so the session it creates must not stay for half a day. */
+    @Test
+    void onlyALoginGetsTheLongSession() throws Exception {
+        Cookie visitor = mvc.perform(get("/login")).andReturn().getResponse().getCookie("SESSION");
+        assertThat(idleTimeout(visitor)).isEqualTo(Duration.ofHours(1));
+
+        assertThat(idleTimeout(loginSucceeds(username, PASSWORD))).isEqualTo(Duration.ofHours(12));
+    }
+
+    private Duration idleTimeout(Cookie session) {
+        String id = new String(Base64.getDecoder().decode(session.getValue()), StandardCharsets.UTF_8);
+        return sessions.findById(id).getMaxInactiveInterval();
+    }
+
+    @Test
+    void aLoginPageLeftOpenTooLongIsShownAgain() throws Exception {
+        mvc.perform(post("/login")
+                        .param("username", username)
+                        .param("password", PASSWORD)
+                        .param("_csrf", "from-a-session-that-ended"))
+                .andExpect(redirectedUrl("/login?again"))
+                .andExpect(unauthenticated());
+        mvc.perform(get("/login?again"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("open for too long")));
+    }
+
+    @Test
+    void aWrongTokenInALivingSessionStaysForbidden() throws Exception {
+        Cookie visitor = mvc.perform(get("/login")).andReturn().getResponse().getCookie("SESSION");
+        mvc.perform(post("/login")
+                        .cookie(visitor)
+                        .param("username", username)
+                        .param("password", PASSWORD)
+                        .param("_csrf", "made-up"))
                 .andExpect(status().isForbidden())
                 .andExpect(unauthenticated());
     }

@@ -15,6 +15,7 @@ import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.common.InvalidRequestException;
 import com.baari.common.MutableClock;
 import com.baari.common.NotFoundException;
 import com.baari.common.crypto.InvalidPhoneNumberException;
@@ -180,6 +181,15 @@ class TokenServiceIT extends AbstractIntegrationTest {
         @BeforeEach
         void openDay() {
             days.open(admin, queueId);
+        }
+
+        @Test
+        void hiddenCharactersInANameAreRemoved() {
+            IssuedToken issued = tokens.join(queueId, join("As\u0000ha\u202E Verma", PHONE));
+
+            assertThat(tokenRow(issued.tokenId())).containsEntry("patient_name", "Asha Verma");
+            assertThatThrownBy(() -> tokens.join(queueId, join("\u0000\u202E", phone(8))))
+                    .isInstanceOf(InvalidRequestException.class);
         }
 
         @Test

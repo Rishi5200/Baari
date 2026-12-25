@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# The build only reads the repository, so a hijacked build step cannot change it.
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest

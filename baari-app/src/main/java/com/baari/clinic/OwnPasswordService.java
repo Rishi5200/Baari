@@ -2,10 +2,9 @@ package com.baari.clinic;
 
 import com.baari.clinic.internal.StaffUserEntity;
 import com.baari.clinic.internal.StaffUserRepository;
+import com.baari.common.NewPassword;
 import com.baari.common.NotFoundException;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,10 +38,7 @@ public class OwnPasswordService {
      * @throws WrongPasswordException if {@code currentPassword} is wrong (also counted as a failed login)
      */
     @Transactional
-    public void change(
-            StaffPrincipal caller,
-            @NotNull String currentPassword,
-            @NotBlank @Size(min = 8, max = 72) String newPassword) {
+    public void change(StaffPrincipal caller, @NotNull String currentPassword, @NewPassword String newPassword) {
         StaffUserEntity user = staff.findById(caller.userId())
                 .filter(StaffUserEntity::isEnabled)
                 .orElseThrow(() -> new NotFoundException("Staff user"));

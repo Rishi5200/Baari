@@ -39,11 +39,25 @@
       <groupId>org.tribuo</groupId>
       <artifactId>tribuo-regression-sgd</artifactId>
       <version>${tribuo.version}</version>
+      <!-- a command line shell we never open, with known holes (ADR 0029) -->
+      <exclusions>
+        <exclusion>
+          <groupId>org.jline</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.tribuo</groupId>
       <artifactId>tribuo-regression-tree</artifactId>
       <version>${tribuo.version}</version>
+      <!-- a command line shell we never open, with known holes (ADR 0029) -->
+      <exclusions>
+        <exclusion>
+          <groupId>org.jline</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

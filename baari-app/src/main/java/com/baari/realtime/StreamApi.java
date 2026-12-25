@@ -49,7 +49,7 @@ class StreamApi {
     SseEmitter patient(@PathVariable String publicCode, HttpServletResponse response) {
         noBuffering(response);
         UUID queueId = queries.queueIdOfToken(publicCode);
-        return hub.subscribe(queueId, "patient", () -> eta.patientView(publicCode));
+        return hub.subscribe(queueId, "patient", publicCode, () -> eta.patientView(publicCode));
     }
 
     @GetMapping("/api/public/tokens/{publicCode}/snapshot")

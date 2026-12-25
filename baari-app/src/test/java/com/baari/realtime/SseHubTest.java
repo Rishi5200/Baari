@@ -1,6 +1,7 @@
 package com.baari.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -9,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
@@ -183,6 +185,45 @@ class SseHubTest {
         RecordingSink sink = new RecordingSink();
         hub.register(new SseHub.Subscriber(queueId, type, snapshot, sink));
         return sink;
+    }
+
+    @Test
+    void oneViewerCannotHoldMoreThanTheirShareOfStreams() {
+        for (int i = 0; i < SseHub.STREAMS_PER_VIEWER; i++) {
+            hub.subscribe(queue, "patient", "asha", () -> "x");
+        }
+
+        assertThatThrownBy(() -> hub.subscribe(queue, "patient", "asha", () -> "x"))
+                .isInstanceOf(TooManyStreamsException.class);
+
+        assertThat(hub.connections("patient")).isEqualTo(SseHub.STREAMS_PER_VIEWER);
+        hub.subscribe(queue, "patient", "bimal", () -> "x"); // somebody else is not affected
+    }
+
+    @Test
+    void aStreamThatEndsOrNeverStartsGivesItsPlaceBack() {
+        AtomicBoolean gone = new AtomicBoolean();
+        Supplier<?> snapshot = () -> {
+            if (gone.get()) {
+                throw new IllegalStateException("gone");
+            }
+            return "x";
+        };
+        for (int i = 0; i < SseHub.STREAMS_PER_VIEWER; i++) {
+            hub.subscribe(queue, "patient", "asha", snapshot);
+        }
+
+        gone.set(true);
+        hub.queueChanged(queue, 1); // every snapshot fails now, so the hub closes all ten
+        await().atMost(WAIT).until(() -> hub.connections("patient") == 0);
+        for (int i = 0; i <= SseHub.STREAMS_PER_VIEWER; i++) {
+            assertThatThrownBy(() -> hub.subscribe(queue, "patient", "asha", snapshot))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        gone.set(false);
+        hub.subscribe(queue, "patient", "asha", snapshot);
+        assertThat(hub.connections("patient")).isEqualTo(1);
     }
 
     private static void pause(long millis) {

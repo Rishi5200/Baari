@@ -7,11 +7,10 @@ import com.baari.common.DuplicateException;
 import com.baari.common.ForbiddenException;
 import com.baari.common.Ids;
 import com.baari.common.InvalidRequestException;
+import com.baari.common.NewPassword;
 import com.baari.common.NotFoundException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -100,7 +99,7 @@ public class StaffAdminService {
     }
 
     @Transactional
-    public void resetPassword(StaffPrincipal caller, UUID userId, @NotBlank @Size(min = 8, max = 72) String password) {
+    public void resetPassword(StaffPrincipal caller, UUID userId, @NewPassword String password) {
         UUID clinicId = Permissions.requireClinicAdmin(caller);
         StaffUserEntity user = find(userId, clinicId);
         user.changePasswordHash(passwordEncoder.encode(password));

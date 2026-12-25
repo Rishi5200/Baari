@@ -33,6 +33,10 @@
     <tribuo.version>4.3.2</tribuo.version>
     <bucket4j.version>8.23.0</bucket4j.version>
     <zxing.version>3.6.0</zxing.version>
+    <!-- Security fixes for libraries that others bring along (ADR 0029). Remove once they catch up. -->
+    <snappy.version>1.1.10.9</snappy.version>
+    <lz4.version>1.11.4</lz4.version>
+    <commons-beanutils.version>1.11.0</commons-beanutils.version>
   </properties>
 
   <dependencyManagement>
@@ -50,6 +54,21 @@
         <groupId>com.google.zxing</groupId>
         <artifactId>core</artifactId>
         <version>${zxing.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>commons-beanutils</groupId>
+        <artifactId>commons-beanutils</artifactId>
+        <version>${commons-beanutils.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

@@ -38,6 +38,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -279,6 +281,21 @@ class StreamIT extends AbstractIntegrationTest {
     void unknownTokenAndAnonymousStaffStreamAreRefused() throws Exception {
         assertThat(status("/api/public/tokens/doesnotexist0000000000/stream")).isEqualTo(404);
         assertThat(status("/api/staff/queues/" + queueId + "/stream")).isEqualTo(401);
+    }
+
+    @Test
+    void theEleventhStreamOfOneTokenIsRefusedButThePageCanStillAsk() throws Exception {
+        String token = "/api/public/tokens/" + walkIn("Farah").publicCode();
+        List<SseClient> open = new ArrayList<>();
+        try {
+            for (int i = 0; i < SseHub.STREAMS_PER_VIEWER; i++) {
+                open.add(open(url(token + "/stream")));
+            }
+            assertThat(status(token + "/stream")).isEqualTo(429);
+            assertThat(status(token + "/snapshot")).isEqualTo(200);
+        } finally {
+            open.forEach(SseClient::close);
+        }
     }
 
     @Test

@@ -14,6 +14,11 @@
 	@compressible not path */stream
 	encode @compressible zstd gzip
 
+	# No form or request of ours comes near this; without it anyone could send gigabytes (ADR 0029).
+	request_body {
+		max_size 64KB
+	}
+
 	# Keep the demo out of search engines.
 	header X-Robots-Tag "noindex, nofollow"
 

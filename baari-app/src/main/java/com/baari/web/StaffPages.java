@@ -7,10 +7,9 @@ import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.common.DuplicateException;
 import com.baari.common.InvalidRequestException;
+import com.baari.common.NewPassword;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -30,7 +29,7 @@ class StaffPages {
 
     record RoleForm(@NotNull StaffRole role, UUID doctorId) {}
 
-    record PasswordForm(@NotBlank @Size(min = 8, max = 72) String password) {
+    record PasswordForm(@NewPassword String password) {
         @Override
         public String toString() {
             return "PasswordForm[***]";
@@ -112,7 +111,7 @@ class StaffPages {
             BindingResult result,
             RedirectAttributes redirect) {
         if (result.hasErrors()) {
-            redirect.addFlashAttribute("flashError", "Password must be 8 to 72 characters.");
+            redirect.addFlashAttribute("flashError", "Password must be 8 to 72 characters (up to 24 in Hindi).");
             return "redirect:/admin/staff/" + id;
         }
         staff.resetPassword(caller, id, form.password());

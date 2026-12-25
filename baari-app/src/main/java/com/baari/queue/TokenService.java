@@ -6,7 +6,9 @@ import com.baari.clinic.QueueInfo;
 import com.baari.clinic.RotatingQr;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.Ids;
+import com.baari.common.InvalidRequestException;
 import com.baari.common.NotFoundException;
+import com.baari.common.PlainText;
 import com.baari.common.crypto.PhoneHasher;
 import com.baari.common.crypto.PhoneNumber;
 import com.baari.queue.TokenEvents.TokenJoined;
@@ -96,7 +98,7 @@ public class TokenService {
     public IssuedToken join(UUID queueId, @Valid JoinRequest request) {
         QueueInfo info = directory.find(queueId).orElseThrow(() -> new NotFoundException("Queue"));
         NewToken token = new NewToken(
-                request.name().strip(),
+                cleanName(request.name()),
                 parsePhone(request.phone()),
                 request.visitType(),
                 Priority.NORMAL,
@@ -132,7 +134,7 @@ public class TokenService {
     public IssuedToken issueWalkIn(StaffPrincipal caller, UUID queueId, @Valid WalkInRequest request) {
         QueueInfo info = access.requireStaff(caller, queueId);
         NewToken token = new NewToken(
-                request.name().strip(),
+                cleanName(request.name()),
                 parsePhone(request.phone()),
                 request.visitType(),
                 request.priority(),
@@ -294,6 +296,14 @@ public class TokenService {
 
     private static DisplayCode displayCode(QueueInfo info, TokenEntity token) {
         return new DisplayCode(info.queue().displayCodePrefix(), token.getNumber());
+    }
+
+    private static String cleanName(String raw) {
+        String name = PlainText.clean(raw);
+        if (name.isEmpty()) {
+            throw new InvalidRequestException("name: must not be blank");
+        }
+        return name;
     }
 
     private static PhoneNumber parsePhone(String raw) {

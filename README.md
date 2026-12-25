@@ -344,13 +344,17 @@ public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md))
 </details>
 
 <details>
-<summary><b>Privacy</b></summary>
+<summary><b>Privacy and security</b></summary>
 
 - Phone numbers are encrypted at rest with AES-256-GCM and looked up by an HMAC.
 - Telegram chat ids are encrypted too, and are stored only if the patient asks for alerts.
 - Names, phones and chat ids are deleted after 30 days. The nightly backups are kept for 14 days, so a
   copy can exist for up to 14 days longer.
 - Logs never contain patient data.
+- Every staff request is checked twice: the role at the address, and the clinic and doctor in the service.
+  Another clinic's data answers "not found".
+- The app was reviewed and attacked on a local copy. [What that found](docs/adr/0029-security-review.md),
+  what was fixed and what is knowingly accepted is written down.
 
 </details>
 

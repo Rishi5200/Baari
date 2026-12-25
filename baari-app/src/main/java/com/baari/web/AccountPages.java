@@ -3,9 +3,9 @@ package com.baari.web;
 import com.baari.clinic.OwnPasswordService;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.WrongPasswordException;
+import com.baari.common.NewPassword;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -30,9 +30,7 @@ class AccountPages {
 
     /** Same length rule as a reset by a clinic admin ({@code StaffPages.PasswordForm}). */
     record ChangePasswordForm(
-            @NotBlank String currentPassword,
-            @NotBlank @Size(min = 8, max = 72) String newPassword,
-            String confirmPassword) {
+            @NotBlank String currentPassword, @NewPassword String newPassword, String confirmPassword) {
         @Override
         public String toString() {
             return "ChangePasswordForm[***]";

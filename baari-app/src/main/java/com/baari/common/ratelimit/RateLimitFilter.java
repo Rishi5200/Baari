@@ -31,7 +31,7 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * Per-IP rate limits (PLAN §9.3): joining, the patient's token page and staff login. The buckets
+ * Per-IP rate limits (PLAN §9.3): joining, the patient's token page, the other public pages and staff login. The buckets
  * live in Redis, so every instance counts against the same limit. Over the limit the request gets
  * HTTP 429 with {@code Retry-After}. The per-phone join limit is a business rule and lives in the
  * queue module instead.
@@ -51,7 +51,9 @@ class RateLimitFilter extends OncePerRequestFilter {
     /** A limited group of requests: so many per minute per client address. */
     record Rule(String name, HttpMethod method, List<PathPattern> paths, int perMinute) {
         boolean matches(HttpServletRequest request) {
-            if (!method.matches(request.getMethod())) {
+            // A HEAD request runs the same code as GET, so it counts as one (ADR 0029).
+            String asked = "HEAD".equals(request.getMethod()) ? "GET" : request.getMethod();
+            if (!method.matches(asked)) {
                 return false;
             }
             PathContainer path = PathContainer.parsePath(request.getRequestURI());
@@ -88,6 +90,15 @@ class RateLimitFilter extends OncePerRequestFilter {
                                 parser.parse("/t/{code}/slip"),
                                 parser.parse("/api/public/tokens/{code}/**")),
                         props.tokenPagePerMinute()),
+                new Rule(
+                        "page",
+                        HttpMethod.GET,
+                        List.of(
+                                parser.parse("/c/{clinic}"),
+                                parser.parse("/j/{clinic}/{queue}"),
+                                parser.parse("/api/public/queues/{clinic}/{queue}"),
+                                parser.parse("/login")),
+                        props.publicPagePerMinute()),
                 new Rule("login", HttpMethod.POST, List.of(parser.parse("/login")), props.loginPerMinute()));
         this.redis = redis;
         this.meters = meters;

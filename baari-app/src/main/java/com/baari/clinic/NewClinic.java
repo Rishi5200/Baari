@@ -1,5 +1,6 @@
 package com.baari.clinic;
 
+import com.baari.common.NewPassword;
 import com.baari.common.ValidationPatterns;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -19,7 +20,7 @@ public record NewClinic(
         @NotBlank @Pattern(regexp = ValidationPatterns.USERNAME)
         String adminUsername,
 
-        @NotBlank @Size(min = 8, max = 72) String adminPassword) {
+        @NewPassword String adminPassword) {
 
     @Override
     public String toString() {

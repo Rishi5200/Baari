@@ -16,6 +16,9 @@ x-app: &app
     context: ..
     dockerfile: Dockerfile
   restart: unless-stopped
+  # A process that breaks out of the app gains nothing: no root powers, no way to get them.
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
   environment:
     SPRING_PROFILES_ACTIVE: ${BAARI_PROFILES:-prod}
     BAARI_DB_URL: jdbc:postgresql://postgres:5432/baari
@@ -125,6 +128,8 @@ services:
       target: driver
     profiles: [demo]
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     environment:
       BAARI_DRIVE_PASSWORD: ${BAARI_DRIVE_PASSWORD:-}
     command:

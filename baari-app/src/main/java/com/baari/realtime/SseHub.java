@@ -64,12 +64,21 @@ public class SseHub {
     /** Snapshot builds running at once across all queues: well under the database pool (10). */
     static final int SNAPSHOT_PERMITS = 4;
 
+    /**
+     * Live connections one patient's link may hold on this instance. Every connection costs database
+     * reads on each change, so without a limit one person could slow the updates down for everybody
+     * (ADR 0029). More than enough for a family sharing the link.
+     */
+    static final int STREAMS_PER_VIEWER = 10;
+
     private final JsonMapper json;
     private final MeterRegistry meters;
     private final Duration coalesce;
 
     /** Connections by queue. Concurrent: requests add and remove while broadcasts iterate. */
     private final Map<UUID, Set<Subscriber>> byQueue = new ConcurrentHashMap<>();
+    /** Open connections by viewer (the token's public code), for {@link #STREAMS_PER_VIEWER}. */
+    private final Map<String, Integer> byViewer = new ConcurrentHashMap<>();
     /** Highest sequence number waiting to be broadcast, per queue. Present = a flush is scheduled. */
     private final Map<UUID, Long> pending = new ConcurrentHashMap<>();
 
@@ -120,15 +129,46 @@ public class SseHub {
      * @param snapshot builds the complete current state for this connection
      */
     public SseEmitter subscribe(UUID queueId, String type, Supplier<?> snapshot) {
-        String first = json.writeValueAsString(snapshot.get());
+        return subscribe(queueId, type, null, snapshot);
+    }
+
+    /**
+     * The same, for streams anyone can open.
+     *
+     * @param viewer whose connections are counted together, or null for no limit
+     * @throws TooManyStreamsException if the viewer already has {@link #STREAMS_PER_VIEWER}
+     */
+    public SseEmitter subscribe(UUID queueId, String type, String viewer, Supplier<?> snapshot) {
+        claim(viewer);
+        String first;
+        try {
+            first = json.writeValueAsString(snapshot.get());
+        } catch (RuntimeException e) {
+            release(viewer);
+            throw e;
+        }
         SseEmitter emitter = new SseEmitter(TIMEOUT.toMillis());
-        Subscriber subscriber = new Subscriber(queueId, type, snapshot, new EmitterSink(emitter));
+        Subscriber subscriber = new Subscriber(queueId, type, viewer, snapshot, new EmitterSink(emitter));
         register(subscriber);
         emitter.onCompletion(() -> unregister(subscriber));
         emitter.onTimeout(emitter::complete);
         emitter.onError(e -> unregister(subscriber));
         subscriber.deliver(null, first);
         return emitter;
+    }
+
+    /** Counts first and looks afterwards, so simultaneous requests cannot all slip under the limit. */
+    private void claim(String viewer) {
+        if (viewer != null && byViewer.merge(viewer, 1, Integer::sum) > STREAMS_PER_VIEWER) {
+            release(viewer);
+            throw new TooManyStreamsException();
+        }
+    }
+
+    private void release(String viewer) {
+        if (viewer != null) {
+            byViewer.computeIfPresent(viewer, (v, open) -> open == 1 ? null : open - 1);
+        }
     }
 
     /** Test seam: register a connection that isn't an {@link SseEmitter}. */
@@ -142,6 +182,7 @@ public class SseHub {
         Set<Subscriber> set = byQueue.get(subscriber.queueId);
         if (set != null && set.remove(subscriber)) {
             counter(subscriber.type).decrementAndGet();
+            release(subscriber.viewer);
             // Drop empty sets, or every queue ever watched would stay in the map.
             byQueue.computeIfPresent(subscriber.queueId, (id, s) -> s.isEmpty() ? null : s);
         }
@@ -281,13 +322,19 @@ public class SseHub {
     static final class Subscriber {
         final UUID queueId;
         final String type;
+        final String viewer;
         final Supplier<?> snapshot;
         private final Sink sink;
         private boolean closed;
 
         Subscriber(UUID queueId, String type, Supplier<?> snapshot, Sink sink) {
+            this(queueId, type, null, snapshot, sink);
+        }
+
+        Subscriber(UUID queueId, String type, String viewer, Supplier<?> snapshot, Sink sink) {
             this.queueId = queueId;
             this.type = type;
+            this.viewer = viewer;
             this.snapshot = snapshot;
             this.sink = sink;
         }
