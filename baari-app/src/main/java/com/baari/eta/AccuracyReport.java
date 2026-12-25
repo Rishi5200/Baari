@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,9 +25,8 @@ public class AccuracyReport {
 
     static final int DAYS = 14;
 
-    private static final java.time.format.DateTimeFormatter TRAINED_AT = java.time.format.DateTimeFormatter.ofPattern(
-                    "yyyy-MM-dd HH:mm 'UTC'")
-            .withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter TRAINED_AT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
     private final JdbcClient jdbc;
     private final CalibrationStore calibration;

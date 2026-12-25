@@ -46,18 +46,16 @@ class PatientPages {
     /** Version of the privacy notice shown on the join page; stored with the token as the consent. */
     static final String CONSENT_VERSION = "v1";
 
+    /** A person needs at least this long to fill in the join form (PLAN §9.3). */
+    static final long MIN_FILL_MILLIS = 1500;
+
     private final QueueQueryService queries;
     private final TokenService tokens;
     private final TokenActionService actions;
-
     private final EtaService eta;
     private final QueueDirectory directory;
     private final DoctorCards doctorCards;
     private final ProblemText problemText;
-
-    /** A person needs at least this long to fill in the join form (PLAN §9.3). */
-    static final long MIN_FILL_MILLIS = 1500;
-
     private final Clock clock;
 
     PatientPages(
@@ -69,14 +67,14 @@ class PatientPages {
             DoctorCards doctorCards,
             ProblemText problemText,
             Clock clock) {
+        this.queries = queries;
+        this.tokens = tokens;
+        this.actions = actions;
+        this.eta = eta;
         this.directory = directory;
         this.doctorCards = doctorCards;
         this.problemText = problemText;
         this.clock = clock;
-        this.eta = eta;
-        this.queries = queries;
-        this.tokens = tokens;
-        this.actions = actions;
     }
 
     @GetMapping("/j/{clinicSlug}/{queueSlug}")

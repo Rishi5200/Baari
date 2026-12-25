@@ -24,6 +24,17 @@ class QueueFormTest {
     }
 
     @Test
+    void aNewQueueStartsWithTheNextFreeLetter() {
+        assertThat(QueueForm.empty(List.of()).displayCodePrefix()).isEqualTo("A");
+        assertThat(QueueForm.empty(List.of("A", "C")).displayCodePrefix()).isEqualTo("B");
+        List<String> all = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                .chars()
+                .mapToObj(Character::toString)
+                .toList();
+        assertThat(QueueForm.empty(all).displayCodePrefix()).isEqualTo("A");
+    }
+
+    @Test
     void aNameWithoutLatinLettersGivesNone() {
         assertThat(slug("", "सामान्य")).isEmpty();
     }

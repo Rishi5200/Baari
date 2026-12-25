@@ -10,6 +10,7 @@ import com.baari.common.Secrets;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,7 +56,7 @@ public class QueueDirectory {
 
     /** Every clinic, for scheduled jobs that run per clinic (nightly model training). */
     @Transactional(readOnly = true)
-    public java.util.List<ClinicView> allClinics() {
+    public List<ClinicView> allClinics() {
         return clinics.findAll().stream()
                 .map(ClinicEntity::toView)
                 .sorted(Comparator.comparing(ClinicView::slug))

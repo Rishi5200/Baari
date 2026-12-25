@@ -128,6 +128,8 @@ button.link { min-height: 0; padding: 0; border: 0; background: none; color: var
 .pill.open { background: var(--tint); color: var(--brand-dark); }
 .pill.paused { background: var(--warn-tint); color: var(--warn); }
 .pill.closed { background: var(--bad-tint); color: var(--bad); }
+.after-card { margin-top: 1rem; }
+td > div.badge { width: fit-content; }
 .badge { background: var(--warn-tint); color: var(--warn); padding: .1rem .55rem; border-radius: 99px; font-size: .8rem; font-weight: 600; }
 .count { display: inline-block; min-width: 1.7rem; padding: .05rem .5rem; border-radius: 99px; background: #e9eeeb; font-size: .9rem; text-align: center; }
 

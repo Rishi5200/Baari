@@ -1,5 +1,6 @@
 package com.baari.eta;
 
+import com.baari.common.Ids;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -131,7 +132,7 @@ class MlModelStore {
     }
 
     UUID save(NewModel m, int version) {
-        UUID id = com.baari.common.Ids.newId();
+        UUID id = Ids.newId();
         jdbc.sql("""
                         INSERT INTO ml_model (id, clinic_id, version, algorithm, status, trained_at, train_from, train_to,
                                               test_from, test_to, training_samples, metrics, smearing, residual_p20,

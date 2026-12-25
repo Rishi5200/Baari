@@ -2,6 +2,7 @@ package com.baari.notification;
 
 import com.baari.clinic.ClinicSettings;
 import com.baari.clinic.QueueDirectory;
+import com.baari.common.Ids;
 import com.baari.eta.EtaService;
 import com.baari.eta.TokenEstimate;
 import com.baari.events.EventHeaders;
@@ -187,7 +188,7 @@ class NotificationPlanner {
                               WHERE notification.status = 'PENDING' AND notification.attempts = 0
                                 AND notification.next_attempt_at > EXCLUDED.next_attempt_at
                             """)
-                    .param("id", com.baari.common.Ids.newId())
+                    .param("id", Ids.newId())
                     .param("tokenId", tokenId)
                     .param("kind", kind.name())
                     .param("channel", channel.name())

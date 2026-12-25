@@ -78,13 +78,17 @@ public class QueueDayService {
     /**
      * Opens today's day. Idempotent for the same date, even when two staff open it at once (see
      * {@link QueueDaySql#insertIfAbsent}). Throws {@link QueueClosedException} if today's day was
-     * already closed: a closed day stays closed. A queue that is switched off can't be opened.
+     * already closed: a closed day stays closed. A queue that is switched off can't be opened, nor
+     * one without an active doctor: patients would join a line that nobody can call.
      */
     @Transactional
     public QueueDayView open(StaffPrincipal caller, UUID queueId) {
         QueueInfo info = access.requireStaff(caller, queueId);
         if (!info.queue().active()) {
             throw new InvalidRequestException("This queue is switched off. Turn it on under Queue setup first.");
+        }
+        if (directory.findPublic(queueId).orElseThrow().doctors().isEmpty()) {
+            throw new InvalidRequestException("This queue has no doctor. Choose one under Queue setup first.");
         }
         Instant now = clock.instant();
         LocalDate date = today(info);

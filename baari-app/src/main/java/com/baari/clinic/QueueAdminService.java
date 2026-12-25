@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -60,7 +61,7 @@ public class QueueAdminService {
         UUID clinicId = Permissions.requireFrontDesk(caller);
         checkDoctors(clinicId, details);
         if (queues.existsByClinicIdAndSlug(clinicId, slug)) {
-            throw new DuplicateException("A queue with this slug already exists in your clinic.");
+            throw linkNameTaken();
         }
         String displayKey = Secrets.randomToken(SECRET_BYTES);
         ServiceQueueEntity queue = new ServiceQueueEntity(
@@ -74,7 +75,15 @@ public class QueueAdminService {
                 Secrets.sha256Hex(displayKey),
                 Secrets.randomBytes(SECRET_BYTES));
         queue.assignDoctors(details.doctorIds());
-        return new CreatedQueue(queues.save(queue).toView(), displayKey);
+        try {
+            return new CreatedQueue(queues.saveAndFlush(queue).toView(), displayKey);
+        } catch (DataIntegrityViolationException e) {
+            throw linkNameTaken(); // the same form sent twice at once: the check above saw no queue yet
+        }
+    }
+
+    private static DuplicateException linkNameTaken() {
+        return new DuplicateException("A queue with this link name already exists in your clinic.");
     }
 
     @Transactional

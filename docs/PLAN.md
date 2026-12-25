@@ -885,11 +885,12 @@ Staff (session + CSRF; tenant from principal):
 | POST | `/api/staff/queues/{queueId}/tokens` (walk-in) |
 | POST | `/api/staff/queues/{queueId}/call-next` (body: `{doctorId?}` for POOL · header `Idempotency-Key` optional) |
 | POST | `/api/staff/tokens/{tokenId}/start` · `/complete` · `/no-show` (`{force?}`) · `/recall` · `/cancel` · `/priority` (`{priority}`) · `/call` (override) |
-| GET/POST/PUT | `/api/staff/admin/doctors`, `/queues`, `/staff` |
-| POST | `/api/staff/admin/ml/train` |
 | GET | `/api/staff/analytics/daily?from=&to=` |
 
-All mutation responses return the updated token view or board. Errors are `ProblemDetail`.
+Doctors, queues, staff logins, settings and model training have no JSON API: only the pages under `/admin`
+use them, as plain HTML forms.
+
+All mutation responses return the updated token view or board. Errors are `ProblemDetail`; outside `/api` people get an error page.
 
 ---
 

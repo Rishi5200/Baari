@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -187,7 +188,7 @@ public class MlTraining {
         String baseline = champion.isPresent() ? "CHAMPION" : RollingStatsEstimator.NAME;
         double baselineMae = wait.get(baseline).maeMin();
         ModelTrainer.Candidate best = candidates.stream()
-                .min(java.util.Comparator.comparingDouble(
+                .min(Comparator.comparingDouble(
                         c -> wait.get(c.model().algorithm()).maeMin()))
                 .orElseThrow();
         double bestMae = wait.get(best.model().algorithm()).maeMin();

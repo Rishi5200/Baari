@@ -23,11 +23,14 @@ they are in. A scanned code led straight into one queue, right or wrong.
 5. **A rotating-code queue is listed without a link.** Its point is that nobody joins from home, so the
    page says to scan the code on the clinic's screen.
 6. **Queues can be switched off** instead of deleted, as tokens and statistics refer to them. A day that is
-   already open can still be finished.
+   already open can still be finished, but nobody new joins online.
 7. **The TV key can be replaced.** Only its hash is stored, so a lost key could not be shown again and the
    queue had to be made anew. The old key stops working at once.
 8. **Walk-ins get a slip**: after "Give a token" the console names the number and offers a printable slip
    with a QR code to the patient's own page. It has no name on it, as slips get lost.
+
+9. **A queue without an active doctor can't be opened.** Reception can now set up a queue in any order, and
+   patients would otherwise join a line that nobody can call.
 
 ## Consequences
 - Good: a new doctor can be set up at the desk, and patients can choose the right queue themselves.
@@ -41,7 +44,7 @@ they are in. A scanned code led straight into one queue, right or wrong.
 ## Tests
 `PermissionsTest`, `ClinicAdminServicesIT` and `AdminPagesIT` (who may do what, other clinics get 404),
 `DoctorViewTest`, `DoctorCardsTest`, `DoctorPresenceTest` (hours and days off), `ClinicPageIT` (the public
-page, the slip, no session, no patient names), `QueueDayServiceIT` (a queue that is switched off).
+page, the slip, no session, no patient names), `QueueDayServiceIT` (a queue that is switched off, or has no doctor).
 
 ## Alternatives considered
 - A separate permission per person: more to set up than a clinic with one receptionist needs.

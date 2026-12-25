@@ -40,8 +40,7 @@ class SecurityConfig {
                         .requestMatchers("/api/public/**")
                         .permitAll()
                         // the clinic's public page, patient pages (join, token) and the TV: the queue id, public code
-                        // or display
-                        // key in the link is the credential; the services check it
+                        // or display key in the link is the credential; the services check it
                         .requestMatchers("/c/**", "/j/**", "/t/**", "/display/**", "/api/display/**")
                         .permitAll()
                         // queue work is for clinic staff; the platform admin runs no queues

@@ -40,9 +40,10 @@
       <small th:replace="~{layout :: fieldError('qrMode')}"></small>
     </label>
 
-    <label>Token prefix (1–3 capital letters, e.g. A for A-017)
+    <label>Letter on the tokens (B gives B-001, B-002 …)
       <input type="text" name="displayCodePrefix" th:value="${form.displayCodePrefix()}" required
              maxlength="3" pattern="[A-Z]{1,3}">
+      <span class="small">One to three capital letters, different for each queue.</span>
       <small th:replace="~{layout :: fieldError('displayCodePrefix')}"></small>
     </label>
 

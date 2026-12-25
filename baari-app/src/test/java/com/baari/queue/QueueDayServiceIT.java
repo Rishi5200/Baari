@@ -131,6 +131,17 @@ class QueueDayServiceIT extends AbstractIntegrationTest {
         assertThat(service.close(receptionist, queueId).status()).isEqualTo(QueueDayStatus.CLOSED);
     }
 
+    @Test
+    void aQueueThatNobodyCanCallCannotBeOpened() {
+        doctorAdmin.setActive(receptionist, doctor.id(), false);
+        assertThatThrownBy(() -> service.open(receptionist, queueId))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("no doctor");
+
+        doctorAdmin.setActive(receptionist, doctor.id(), true);
+        assertThat(service.open(receptionist, queueId).status()).isEqualTo(QueueDayStatus.OPEN);
+    }
+
     // --- helpers reading the rows the service wrote ---
 
     private List<Map<String, Object>> events(UUID dayId) {

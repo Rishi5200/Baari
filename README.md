@@ -128,6 +128,30 @@ receives a call made on the other, and CI checks this on every push.
 </details>
 
 <details>
+<summary><b>The REST API, with an example</b></summary>
+
+With the demo running, join the queue twice with the same key and get the same token (`201`, then `200`):
+
+```bash
+QUEUE=$(curl -s http://localhost/api/public/queues/sharma-clinic/dr-sharma | grep -o '"queueId":"[^"]*' | cut -d'"' -f4)
+for i in 1 2; do
+  curl -s -w ' %{http_code}\n' -X POST "http://localhost/api/public/queues/$QUEUE/tokens" \
+    -H 'Content-Type: application/json' -H 'Idempotency-Key: 6f1f0c1e-5b7a-4c1c-9a55-0d7f3b9a2c11' \
+    -d '{"name":"Asha","visitType":"NEW","consentVersion":"v1"}'
+done
+```
+
+| | |
+|---|---|
+| Patients (`/api/public`) | queue info, join, token, live stream (SSE), cancel. No login: the secret code in the link is the key |
+| Staff (`/api/staff`) | open, pause and close the day, board, live stream, walk-in, call next, start, complete, no-show, recall, priority. Session and CSRF token |
+| Errors | RFC 9457 problem details, for example `409` with `"type": "https://baari.app/problems/already-in-queue"` |
+
+Every endpoint is listed in [`docs/PLAN.md`, Appendix A](docs/PLAN.md#appendix-a--rest-api).
+
+</details>
+
+<details>
 <summary><b>Key design decisions, and why</b></summary>
 
 Each decision has an ADR in [`docs/adr/`](docs/adr):

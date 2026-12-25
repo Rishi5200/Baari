@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,15 +68,19 @@ public class StaffAdminService {
         if (staff.existsByUsername(request.username())) {
             throw new DuplicateException("This username is taken.");
         }
-        return staff.save(new StaffUserEntity(
-                        Ids.newId(),
-                        clinicId,
-                        request.username(),
-                        passwordEncoder.encode(request.password()),
-                        request.role(),
-                        request.doctorId(),
-                        clock.instant()))
-                .toView();
+        StaffUserEntity user = new StaffUserEntity(
+                Ids.newId(),
+                clinicId,
+                request.username(),
+                passwordEncoder.encode(request.password()),
+                request.role(),
+                request.doctorId(),
+                clock.instant());
+        try {
+            return staff.saveAndFlush(user).toView();
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateException("This username is taken."); // by a request at the same moment
+        }
     }
 
     @Transactional

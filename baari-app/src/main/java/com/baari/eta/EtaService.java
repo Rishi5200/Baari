@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
@@ -71,7 +72,7 @@ public class EtaService {
     private final Map<UUID, TypicalWait> typicalWaits = new ConcurrentHashMap<>();
     private final Map<UUID, LoadedEstimator> estimators = new ConcurrentHashMap<>();
     /** Bumped when a clinic's history changes; a cache entry from an older generation is stale. */
-    private final Map<UUID, java.util.concurrent.atomic.AtomicLong> generations = new ConcurrentHashMap<>();
+    private final Map<UUID, AtomicLong> generations = new ConcurrentHashMap<>();
 
     private final Map<UUID, CachedChampion> champions = new ConcurrentHashMap<>();
     private final Map<UUID, Map<UUID, Held>> held = new ConcurrentHashMap<>();
@@ -141,6 +142,9 @@ public class EtaService {
     /** The queue behind a join link, with the wait to expect on joining. Unknown slugs are "not found". */
     public JoinQueueView joinQueueView(String clinicSlug, String queueSlug) {
         PublicQueueView queue = queues.publicQueue(clinicSlug, queueSlug);
+        if (queue.status() == QueueDayStatus.CLOSED) {
+            return new JoinQueueView(queue, null, null); // nobody can join, so there is no wait to tell
+        }
         return new JoinQueueView(queue, typicalWait(queue.queueId()).orElse(null), arrivalText(queue.queueId()));
     }
 
@@ -364,8 +368,8 @@ public class EtaService {
         return cached.champion();
     }
 
-    private java.util.concurrent.atomic.AtomicLong generation(UUID clinicId) {
-        return generations.computeIfAbsent(clinicId, id -> new java.util.concurrent.atomic.AtomicLong());
+    private AtomicLong generation(UUID clinicId) {
+        return generations.computeIfAbsent(clinicId, id -> new AtomicLong());
     }
 
     /** A finished consultation changes the clinic's statistics, so the next estimate reloads them. */

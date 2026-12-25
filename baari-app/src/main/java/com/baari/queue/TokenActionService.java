@@ -167,8 +167,7 @@ public class TokenActionService {
         TokenEntity token = locked.token();
         boolean direct = token.getStatus() == TokenStatus.WAITING;
         token.start(doctorIfKnown(caller, locked.info()), now);
-        metrics.consultationStarted(
-                java.time.Duration.between(token.getJoinedAt(), now).toSeconds());
+        metrics.consultationStarted(Duration.between(token.getJoinedAt(), now).toSeconds());
         long seq = append(
                 locked, caller, EventType.CONSULT_STARTED, now, data(token, "doctorId", token.getServedByDoctorId()));
         events.publish(new ConsultStarted(
@@ -350,6 +349,9 @@ public class TokenActionService {
      */
     private static UUID callingDoctor(StaffPrincipal caller, QueueInfo info, UUID requested) {
         Set<UUID> assigned = info.queue().doctorIds();
+        if (assigned.isEmpty()) {
+            throw new InvalidRequestException("This queue has no doctor. Choose one under Queue setup first.");
+        }
         UUID doctor;
         if (caller.role() == StaffRole.DOCTOR) {
             doctor = caller.doctorId();
@@ -358,10 +360,8 @@ public class TokenActionService {
             }
         } else if (requested != null) {
             doctor = requested;
-        } else if (info.queue().mode() == QueueMode.SINGLE && assigned.size() == 1) {
-            doctor = assigned.iterator().next();
         } else if (info.queue().mode() == QueueMode.SINGLE) {
-            throw new InvalidRequestException("No doctor is assigned to this queue.");
+            doctor = assigned.iterator().next(); // a SINGLE queue has one doctor at most
         } else {
             throw new InvalidRequestException("Choose which doctor is calling.");
         }

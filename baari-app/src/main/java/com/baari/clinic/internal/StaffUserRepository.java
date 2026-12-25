@@ -1,5 +1,6 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.StaffRole;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -26,5 +27,5 @@ public interface StaffUserRepository extends JpaRepository<StaffUserEntity, UUID
      * other at the same moment are serialised here, so they cannot both pass the last-admin check.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<StaffUserEntity> findAllByClinicIdAndRoleAndEnabledTrue(UUID clinicId, com.baari.clinic.StaffRole role);
+    List<StaffUserEntity> findAllByClinicIdAndRoleAndEnabledTrue(UUID clinicId, StaffRole role);
 }

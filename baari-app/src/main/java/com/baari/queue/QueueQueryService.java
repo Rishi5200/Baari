@@ -2,8 +2,10 @@ package com.baari.queue;
 
 import com.baari.clinic.DoctorView;
 import com.baari.clinic.PublicQueue;
+import com.baari.clinic.QrMode;
 import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueInfo;
+import com.baari.clinic.RotatingQr;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.NotFoundException;
 import com.baari.queue.internal.QueueDayEntity;
@@ -83,7 +85,10 @@ public class QueueQueryService {
                 queue.clinicName(),
                 queue.info().queue().name(),
                 queue.doctors().stream().map(DoctorView::name).toList(),
-                day.map(QueueDayEntity::getStatus).orElse(null),
+                // a queue that was switched off takes nobody new, even if today's day is still being finished
+                queue.info().queue().active()
+                        ? day.map(QueueDayEntity::getStatus).orElse(null)
+                        : QueueDayStatus.CLOSED,
                 waiting);
     }
 
@@ -201,14 +206,14 @@ public class QueueQueryService {
             throw new NotFoundException("Display");
         }
         PublicQueue queue = directory.findPublic(queueId).orElseThrow(() -> new NotFoundException("Display"));
-        if (queue.info().queue().qrMode() != com.baari.clinic.QrMode.ROTATING) {
+        if (queue.info().queue().qrMode() != QrMode.ROTATING) {
             return Optional.empty();
         }
-        long window = com.baari.clinic.RotatingQr.window(clock.instant());
+        long window = RotatingQr.window(clock.instant());
         String signature = directory.qrSignature(queueId, window).orElseThrow();
         String path =
                 "/j/" + queue.clinicSlug() + "/" + queue.info().queue().slug() + "?t=" + window + "&sig=" + signature;
-        return Optional.of(new DisplayJoinLink(path, window, com.baari.clinic.RotatingQr.validUntil(window)));
+        return Optional.of(new DisplayJoinLink(path, window, RotatingQr.validUntil(window)));
     }
 
     /**

@@ -15,14 +15,19 @@ import jakarta.validation.ConstraintViolationException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -350,6 +355,34 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
             assertThatThrownBy(() -> queueAdmin.create(adminA, "general", pool(Set.of())))
                     .isInstanceOf(DuplicateException.class);
             queueAdmin.create(adminB, "general", pool(Set.of())); // other clinic: fine
+        }
+
+        /**
+         * A double click on "Add queue": one queue, and a plain answer for the others. Not rolled back
+         * like the other tests, because the parallel requests must see the clinic.
+         */
+        @Test
+        @Transactional(propagation = Propagation.NOT_SUPPORTED)
+        void theSameNewQueueSentSeveralTimesAtOnceIsCreatedOnce() throws Exception {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<CreatedQueue>> answers = new ArrayList<>();
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                for (int i = 0; i < 8; i++) {
+                    answers.add(executor.submit(() -> {
+                        start.await();
+                        return queueAdmin.create(adminA, "race", pool(Set.of()));
+                    }));
+                }
+                start.countDown();
+            }
+
+            assertThat(answers)
+                    .filteredOn(a -> a.state() == Future.State.SUCCESS)
+                    .hasSize(1);
+            assertThat(answers)
+                    .filteredOn(a -> a.state() == Future.State.FAILED)
+                    .hasSize(7)
+                    .allSatisfy(a -> assertThat(a.exceptionNow()).isInstanceOf(DuplicateException.class));
         }
 
         @Test

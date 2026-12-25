@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,28 +40,34 @@ public class ClinicAdminService {
     /**
      * Creates the clinic and its first CLINIC_ADMIN in one transaction, so there is never a clinic
      * nobody can manage. The exists-checks give friendly errors; the unique constraints in the
-     * database still protect against two concurrent requests.
+     * database settle two requests at the same moment.
      */
     @Transactional
     public ClinicView createClinic(StaffPrincipal caller, @Valid NewClinic request) {
         Permissions.requirePlatformAdmin(caller);
         ZoneId zone = parseZone(request.timezone());
         if (clinics.existsBySlug(request.slug())) {
-            throw new DuplicateException("A clinic with this slug already exists.");
+            throw new DuplicateException("A clinic with this link name already exists.");
         }
         if (staff.existsByUsername(request.adminUsername())) {
             throw new DuplicateException("This username is taken.");
         }
         var now = clock.instant();
-        ClinicEntity clinic = clinics.save(new ClinicEntity(Ids.newId(), request.slug(), request.name(), zone, now));
-        staff.save(new StaffUserEntity(
+        ClinicEntity clinic = new ClinicEntity(Ids.newId(), request.slug(), request.name(), zone, now);
+        StaffUserEntity admin = new StaffUserEntity(
                 Ids.newId(),
                 clinic.getId(),
                 request.adminUsername(),
                 passwordEncoder.encode(request.adminPassword()),
                 StaffRole.CLINIC_ADMIN,
                 null,
-                now));
+                now);
+        try {
+            clinics.saveAndFlush(clinic);
+            staff.saveAndFlush(admin);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateException("This clinic or username was just added.");
+        }
         return clinic.toView();
     }
 

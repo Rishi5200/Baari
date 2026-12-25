@@ -1,16 +1,21 @@
 <!DOCTYPE html>
 <!--/* Used by WebErrorAdvice and by Spring Boot's /error page (403 from URL rules, 404, 500). */-->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Error')}"></head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{layout :: head(#{error.short})}"></head>
 <body>
 <header th:replace="~{layout :: topbar}"></header>
 <main class="narrow">
   <div class="card">
   <p class="muted"><span th:text="${status}">500</span> <span th:text="${error}">Error</span></p>
-  <h1>Sorry, that did not work</h1>
+  <h1 th:text="#{error.title}">Sorry, that did not work</h1>
   <p th:if="${message != null and !#strings.isEmpty(message)}" th:text="${message}">Something went wrong.</p>
-  <p th:if="${status == 403 and (message == null or #strings.isEmpty(message))}">You are not allowed to open this page.</p>
-  <p><a class="button secondary" th:href="@{/}">Back to the start page</a></p>
+  <th:block th:if="${message == null or #strings.isEmpty(message)}" th:switch="${status}">
+    <p th:case="403" th:text="#{error.forbidden}">You are not allowed to open this page.</p>
+    <p th:case="404" th:text="#{error.notFound}">There is no page at this address.</p>
+    <p th:case="*" th:text="#{error.other}">Please go back and try again.</p>
+  </th:block>
+  <p><a class="button secondary" th:href="@{/}" th:text="#{error.staffStart}">Start page for staff</a></p>
+  <p class="muted small" th:text="#{error.patients}">Patients: please ask at the reception desk.</p>
   </div>
 </main>
 </body>

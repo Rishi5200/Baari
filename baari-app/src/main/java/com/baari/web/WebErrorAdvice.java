@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.util.Locale;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -35,6 +36,16 @@ class WebErrorAdvice {
     @ExceptionHandler(ConstraintViolationException.class)
     String handleValidation(HttpServletResponse response, Model model) {
         return errorPage(HttpStatus.BAD_REQUEST, "Some of the values you entered are not valid.", response, model);
+    }
+
+    /** Two people saved the same doctor, queue or staff login at the same moment. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    String handleOptimisticLock(HttpServletResponse response, Model model) {
+        return errorPage(
+                HttpStatus.CONFLICT,
+                "Someone else changed this at the same time. Go back, reload the page and try again.",
+                response,
+                model);
     }
 
     private static String errorPage(HttpStatus status, String message, HttpServletResponse response, Model model) {

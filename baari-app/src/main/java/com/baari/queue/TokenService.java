@@ -25,6 +25,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -176,6 +177,10 @@ public class TokenService {
         if (!request.qrCodeValid()) {
             throw new QrExpiredException();
         }
+        // switched off while its day is open: staff finish the patients who are here, nobody new joins online
+        if (!info.queue().active() && request.source() == TokenSource.QR) {
+            throw new QueueClosedException();
+        }
         switch (day.getStatus()) {
             case CLOSED -> throw new QueueClosedException();
             case PAUSED -> {
@@ -250,7 +255,7 @@ public class TokenService {
                 request.source()));
         metrics.tokenIssued(request.source());
         // the day's id travels with every log line of this request (JSON logs, ADR 0014)
-        org.slf4j.MDC.put("queueDayId", day.getId().toString());
+        MDC.put("queueDayId", day.getId().toString());
         return toIssued(token, day, info, true);
     }
 

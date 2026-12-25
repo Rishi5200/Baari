@@ -625,6 +625,24 @@ class AdminPagesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aWrongAddressOrValueInsideTheAppIsNotAnsweredWithJson() throws Exception {
+        for (String url : List.of("/no-such-page", "/admin/doctors/not-an-id/edit")) {
+            mvc.perform(get(url).with(as(adminA)))
+                    .andExpect(status().is4xxClientError())
+                    .andExpect(content().string("")); // left to Spring Boot's /error, which draws the page
+        }
+        mvc.perform(get("/api/staff/no-such-thing").with(as(adminA)))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType("application/problem+json"));
+    }
+
+    @Test
+    void aNewQueueIsOfferedTheNextFreeLetter() throws Exception {
+        mvc.perform(get("/admin/queues/new").with(as(receptionistA)))
+                .andExpect(content().string(containsString("value=\"B\"")));
+    }
+
+    @Test
     void theClinicAdminSeesThePredictionAccuracyPageAndCanTrain() throws Exception {
         mvc.perform(get("/admin/accuracy").with(as(adminA)))
                 .andExpect(status().isOk())

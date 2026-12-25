@@ -279,6 +279,22 @@ class LivePagesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aQueueSwitchedOffDuringTheDayTakesNobodyNewOnlineButStaffCanFinish() throws Exception {
+        days.open(receptionist, queueId);
+        joinRedirect("Asha", "9876543210", UUID.randomUUID());
+        queueAdmin.setActive(receptionist, queueId, false);
+
+        mvc.perform(get("/j/" + clinic.slug() + "/" + queueSlug))
+                .andExpect(content().string(containsString("closed for today")))
+                .andExpect(content().string(not(containsString("id=\"typical-wait\""))))
+                .andExpect(content().string(not(containsString("name=\"idempotencyKey\""))));
+        mvc.perform(joinRequest("Ravi", "9876543211", UUID.randomUUID()))
+                .andExpect(content().string(containsString("alert error")));
+
+        assertThat(queries.board(receptionist, queueId).waiting()).hasSize(1);
+    }
+
+    @Test
     void errorsOnTheHindiFormAreInHindi() throws Exception {
         days.open(receptionist, queueId);
         joinRedirect("Asha", "9876543210", UUID.randomUUID());

@@ -6,12 +6,14 @@ import com.baari.clinic.DoctorView;
 import com.baari.clinic.PublicQueue;
 import com.baari.clinic.QueueAdminService;
 import com.baari.clinic.QueueDirectory;
+import com.baari.clinic.ServiceQueueView;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.DuplicateException;
 import com.baari.common.InvalidRequestException;
 import com.baari.common.NotFoundException;
 import com.baari.common.QrCode;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -72,7 +74,10 @@ class QueuePages {
 
     @GetMapping("/new")
     String newForm(StaffPrincipal caller, Model model) {
-        return form(caller, model, null, QueueForm.empty());
+        List<String> letters = queues.list(caller).stream()
+                .map(ServiceQueueView::displayCodePrefix)
+                .toList();
+        return form(caller, model, null, QueueForm.empty(letters));
     }
 
     /**

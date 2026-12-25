@@ -10,10 +10,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.text.Normalizer;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
  * The queue form as the browser sends it. Differs from {@link QueueDetails} in two ways: it carries
@@ -32,8 +34,17 @@ public record QueueForm(
         @NotNull @Pattern(regexp = "^[A-Z]{1,3}$") String displayCodePrefix,
         List<UUID> doctorIds) {
 
-    static QueueForm empty() {
-        return new QueueForm("", "", QueueMode.POOL, QrMode.STATIC, "A", List.of());
+    /**
+     * @param taken letters of the clinic's queues. A new one starts with the next free letter, so that
+     *     two patients in the same waiting room don't both hold A-001.
+     */
+    static QueueForm empty(Collection<String> taken) {
+        String letter = IntStream.rangeClosed('A', 'Z')
+                .mapToObj(Character::toString)
+                .filter(l -> !taken.contains(l))
+                .findFirst()
+                .orElse("A");
+        return new QueueForm("", "", QueueMode.POOL, QrMode.STATIC, letter, List.of());
     }
 
     static QueueForm of(ServiceQueueView queue) {

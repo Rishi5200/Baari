@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 
 /** A clinic's doctors as patients see them: what each one treats, when they are in, and their queues. */
@@ -83,7 +84,7 @@ class DoctorCards {
         return clinic.doctors().stream()
                 .map(d -> card(
                         d,
-                        java.util.stream.IntStream.range(0, rows.size())
+                        IntStream.range(0, rows.size())
                                 .filter(i -> queues.get(i).doctorIds().contains(d.id()))
                                 .mapToObj(rows::get)
                                 .toList(),
