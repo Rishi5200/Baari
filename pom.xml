@@ -35,7 +35,7 @@
     <zxing.version>3.6.0</zxing.version>
     <!-- Security fixes for libraries that others bring along (ADR 0029). Remove once they catch up. -->
     <snappy.version>1.1.10.9</snappy.version>
-    <lz4.version>1.11.4</lz4.version>
+    <lz4.version>1.16.0</lz4.version>
     <commons-beanutils.version>1.11.0</commons-beanutils.version>
   </properties>
 
