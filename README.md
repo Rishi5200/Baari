@@ -22,9 +22,9 @@ on their phone, so they can step out and come back in time.
 
 ## See it
 
-| Reception runs the whole queue from one page | Patients follow it in English or Hindi |
+| Reception runs the whole queue from one page | Patients follow it in English or Hindi, light or dark |
 |---|---|
-| <img src="docs/images/reception.png" alt="Reception page: call next, add a walk-in, and the expected time of every waiting patient"> | <img src="docs/images/languages.png" alt="The same token page on two phones, in English and in Hindi"> |
+| <img src="docs/images/reception.png" alt="Reception page: call next, add a walk-in, and the expected time of every waiting patient"> | <img src="docs/images/languages.png" alt="The same token page on two phones, in English on a light screen and in Hindi on a dark one"> |
 
 Patients can also start from the clinic's own page, which says which doctor treats what and when they are in:
 
@@ -61,6 +61,7 @@ Patients can also start from the clinic's own page, which says which doctor trea
 - **No mix-ups.** 200 people joining at once get the numbers 1 to 200. Two doctors never call the same patient.
 - **Nothing gets lost.** If Kafka goes down, events wait in PostgreSQL and are delivered when it is back.
 - **Live everywhere.** A call on one server reaches phones and TVs connected to another.
+- **Light.** After the first visit a patient page downloads 2 KB. It keeps working when live updates are blocked, and even without JavaScript.
 - **Private.** Phone numbers are encrypted, and names and phone numbers are deleted after 30 days.
 
 ## How it works

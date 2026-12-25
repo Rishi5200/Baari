@@ -4,6 +4,19 @@ spring:
   threads:
     virtual:
       enabled: true
+  web:
+    resources:
+      # Stylesheet, scripts and pictures carry a hash of their content in their address, so a phone
+      # downloads each version once and never asks again (ADR 0028). Pages themselves stay no-store.
+      cache:
+        cachecontrol:
+          max-age: 365d
+          cache-public: true
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /css/**, /js/**, /img/**
   datasource:
     url: ${BAARI_DB_URL:jdbc:postgresql://localhost:5432/baari}
     username: ${BAARI_DB_USER:baari}

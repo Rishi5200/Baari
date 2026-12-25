@@ -168,6 +168,9 @@ class PatientPages {
         return "patient/join";
     }
 
+    /** How often the token page loads itself again where scripts can't run. */
+    static final int RELOAD_SECONDS = 30;
+
     @GetMapping("/t/{publicCode}")
     String tokenPage(@PathVariable String publicCode, Model model) {
         PatientTokenView patient = eta.patientView(publicCode);
@@ -175,6 +178,7 @@ class PatientPages {
         model.addAttribute("eta", patient.eta());
         model.addAttribute("doctorStartsAt", patient.doctorStartsAt());
         model.addAttribute("publicCode", publicCode);
+        model.addAttribute("reloadSeconds", RELOAD_SECONDS);
         // set by the notification module (TelegramPageAdvice); null while no bot is configured
         if (model.getAttribute("telegramBot") instanceof String bot) {
             // For people reading this on a computer. The link holds their secret code, so the image is

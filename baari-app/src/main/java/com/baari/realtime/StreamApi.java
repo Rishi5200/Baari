@@ -2,7 +2,10 @@ package com.baari.realtime;
 
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.ForbiddenException;
+import com.baari.eta.DisplayBoardView;
 import com.baari.eta.EtaService;
+import com.baari.eta.PatientTokenView;
+import com.baari.eta.StaffBoardView;
 import com.baari.queue.QueueQueryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,6 +23,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * The three live streams (PLAN §10.1). Each sends complete {@code snapshot} events: first
  * immediately, then after every change to the queue. Commands are ordinary POSTs elsewhere.
+ *
+ * <p>Each stream has a twin that answers once with the same snapshot, for networks and browsers
+ * where a stream doesn't get through; the pages then ask every 15 s (ADR 0028).
  *
  * <p>Access is the same as for the matching plain GET: the patient's public code, the staff
  * session (clinic and role checked by the board query), or the TV display key.
@@ -46,6 +52,11 @@ class StreamApi {
         return hub.subscribe(queueId, "patient", () -> eta.patientView(publicCode));
     }
 
+    @GetMapping("/api/public/tokens/{publicCode}/snapshot")
+    PatientTokenView patientOnce(@PathVariable String publicCode) {
+        return eta.patientView(publicCode);
+    }
+
     @GetMapping(path = "/api/staff/queues/{queueId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter staff(
             StaffPrincipal caller,
@@ -59,6 +70,11 @@ class StreamApi {
             requireLiveSession(sessionId);
             return eta.staffBoard(caller, queueId);
         });
+    }
+
+    @GetMapping("/api/staff/queues/{queueId}/snapshot")
+    StaffBoardView staffOnce(StaffPrincipal caller, @PathVariable UUID queueId) {
+        return eta.staffBoard(caller, queueId);
     }
 
     /**
@@ -77,6 +93,12 @@ class StreamApi {
         noBuffering(response);
         response.setHeader("Referrer-Policy", "no-referrer");
         return hub.subscribe(queueId, "display", () -> eta.displayBoard(queueId, key));
+    }
+
+    @GetMapping("/api/display/queues/{queueId}/snapshot")
+    DisplayBoardView displayOnce(@PathVariable UUID queueId, @RequestParam String key, HttpServletResponse response) {
+        response.setHeader("Referrer-Policy", "no-referrer");
+        return eta.displayBoard(queueId, key);
     }
 
     /** Tells reverse proxies (nginx; Caddy ignores it) not to hold the stream back in a buffer. */

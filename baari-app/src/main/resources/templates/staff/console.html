@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${queue.name()} + ' · Baari'">Console · Baari</title>
-  <link rel="icon" type="image/svg+xml" th:href="@{/img/baari.svg}">
-  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <th:block th:replace="~{layout :: assets}"></th:block>
   <th:block th:replace="~{layout :: csrfMeta}"></th:block>
 </head>
 <body class="console">
@@ -142,7 +141,7 @@
     error: /*[[#{console.error}]]*/ 'Something went wrong.'
   };
 </script>
-<script th:src="@{/js/baari.js}"></script>
+<script th:src="@{/js/baari.js}" defer></script>
 <script th:src="@{/js/console.js}" defer></script>
 </body>
 </html>

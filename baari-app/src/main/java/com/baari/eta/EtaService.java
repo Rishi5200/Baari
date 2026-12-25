@@ -42,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -139,32 +140,47 @@ public class EtaService {
                 projected.flatMap(Projected::arrival).map(Arrival::text).orElse(null));
     }
 
-    /** The queue behind a join link, with the wait to expect on joining. Unknown slugs are "not found". */
+    /**
+     * The queue behind a join link, with the wait to expect on joining. Unknown slugs are "not found".
+     *
+     * <p>One transaction, so that the clinic, queue and doctors that every step looks up are read from
+     * the database once (Hibernate keeps them for the length of a transaction).
+     */
+    @Transactional(readOnly = true)
     public JoinQueueView joinQueueView(String clinicSlug, String queueSlug) {
         PublicQueueView queue = queues.publicQueue(clinicSlug, queueSlug);
         if (queue.status() == QueueDayStatus.CLOSED) {
             return new JoinQueueView(queue, null, null); // nobody can join, so there is no wait to tell
         }
-        return new JoinQueueView(queue, typicalWait(queue.queueId()).orElse(null), arrivalText(queue.queueId()));
+        Optional<QueueLiveState> live = queues.liveState(queue.queueId());
+        return new JoinQueueView(
+                queue, typicalWait(queue.queueId(), live).orElse(null), arrivalText(queue.queueId(), live));
+    }
+
+    /** The same for several queues of a clinic, in the given order: its public page shows them all. */
+    @Transactional(readOnly = true)
+    public List<JoinQueueView> joinQueueViews(String clinicSlug, List<String> queueSlugs) {
+        return queueSlugs.stream().map(slug -> joinQueueView(clinicSlug, slug)).toList();
     }
 
     /** The TV board with the wait to expect on joining. Checks the display key. */
     public DisplayBoardView displayBoard(UUID queueId, String displayKey) {
         DisplayBoard board = queues.displayBoard(queueId, displayKey);
-        return new DisplayBoardView(board, typicalWait(queueId).orElse(null), arrivalText(queueId));
+        Optional<QueueLiveState> live = queues.liveState(queueId);
+        return new DisplayBoardView(board, typicalWait(queueId, live).orElse(null), arrivalText(queueId, live));
     }
 
     /** When the first doctor of a queue comes today; empty if one is here, or the day is closed. */
     public Optional<Instant> doctorArrival(UUID queueId) {
-        return arrival(queueId).map(Arrival::at);
+        return arrival(queueId, queues.liveState(queueId)).map(Arrival::at);
     }
 
-    private String arrivalText(UUID queueId) {
-        return arrival(queueId).map(Arrival::text).orElse(null);
+    private String arrivalText(UUID queueId, Optional<QueueLiveState> live) {
+        return arrival(queueId, live).map(Arrival::text).orElse(null);
     }
 
-    private Optional<Arrival> arrival(UUID queueId) {
-        Optional<Projected> projected = projectQueue(queueId);
+    private Optional<Arrival> arrival(UUID queueId, Optional<QueueLiveState> live) {
+        Optional<Projected> projected = live.map(state -> projectQueue(queueId, state));
         if (projected.isPresent()) {
             return projected.get().arrival();
         }
@@ -184,7 +200,11 @@ public class EtaService {
      * doctor is serving.
      */
     Optional<EtaDisplay> typicalWait(UUID queueId) {
-        Optional<QueueLiveState> live = queues.liveState(queueId);
+        return typicalWait(queueId, queues.liveState(queueId));
+    }
+
+    /** The same for a state already read: a clinic's page asks this for each of its queues. */
+    private Optional<EtaDisplay> typicalWait(UUID queueId, Optional<QueueLiveState> live) {
         if (live.isEmpty() || live.get().status() != QueueDayStatus.OPEN) {
             return Optional.empty();
         }
@@ -267,18 +287,17 @@ public class EtaService {
      * Closed days have none, and neither do queues with no doctor serving.
      */
     Optional<Projected> projectQueue(UUID queueId) {
-        Optional<QueueLiveState> live = queues.liveState(queueId);
-        if (live.isEmpty()) {
-            return Optional.empty();
-        }
-        QueueLiveState state = live.get();
+        return queues.liveState(queueId).map(state -> projectQueue(queueId, state));
+    }
+
+    private Projected projectQueue(UUID queueId, QueueLiveState state) {
         Instant now = clock.instant();
         Projected cached = projections.get(queueId);
         if (cached != null
                 && cached.state().seq() == state.seq()
                 && cached.state().queueDayId().equals(state.queueDayId())
                 && isFresh(cached.at(), now)) {
-            return Optional.of(cached);
+            return cached;
         }
         PublicQueue queue = directory.findPublic(queueId).orElseThrow();
         ZoneId zone = queue.info().timezone();
@@ -297,7 +316,7 @@ public class EtaService {
         if (queueHeld != null) {
             queueHeld.keySet().retainAll(byToken.keySet());
         }
-        return Optional.of(fresh);
+        return fresh;
     }
 
     private List<QueueProjector.Projection> project(QueueProjector.Input input, LoadedEstimator loaded) {

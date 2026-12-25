@@ -216,6 +216,39 @@ class StreamIT extends AbstractIntegrationTest {
         assertThat(raw).doesNotContain("Secret").doesNotContain("Patient").doesNotContain("patientName");
     }
 
+    /** Where a stream can't get through, the pages ask for the same thing with a plain request (ADR 0028). */
+    @Test
+    void aSnapshotIsTheSameAsWhatTheStreamSends() throws Exception {
+        IssuedToken token = walkIn("Secret Patient");
+        String patient = "/api/public/tokens/" + token.publicCode();
+        client = open(url(patient + "/stream"));
+        assertThat(json.readTree(body(patient + "/snapshot"))).isEqualTo(client.nextSnapshot(Duration.ofSeconds(5)));
+        client.close();
+
+        String tv = "/api/display/queues/" + queueId;
+        client = open(url(tv + "/stream?key=" + displayKey));
+        String board = body(tv + "/snapshot?key=" + displayKey);
+        assertThat(json.readTree(board)).isEqualTo(client.nextSnapshot(Duration.ofSeconds(5)));
+        assertThat(board).contains("A-001").doesNotContain("Secret");
+    }
+
+    @Test
+    void aSnapshotNeedsTheSameKeyAsTheStream() throws Exception {
+        assertThat(status("/api/public/tokens/doesnotexist0000000000/snapshot")).isEqualTo(404);
+        assertThat(status("/api/display/queues/" + queueId + "/snapshot?key=wrong"))
+                .isEqualTo(404);
+        assertThat(status("/api/display/queues/" + queueId + "/snapshot")).isEqualTo(400);
+        assertThat(status("/api/staff/queues/" + queueId + "/snapshot")).isEqualTo(401);
+    }
+
+    private String body(String path) throws Exception {
+        HttpResponse<String> response =
+                http.send(HttpRequest.newBuilder(URI.create(url(path))).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+        return response.body();
+    }
+
     /** The stream was opened with a valid login, so it has to notice by itself that the login ended. */
     @Test
     void aStaffStreamEndsWhenTheUserIsDisabled() throws Exception {

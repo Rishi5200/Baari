@@ -2,6 +2,7 @@ package com.baari.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -411,6 +412,17 @@ class LivePagesIT extends AbstractIntegrationTest {
         mvc.perform(get(path)).andExpect(content().string(containsString("Cancelled")));
     }
 
+    /** Without scripts nothing can listen to the stream, so the page loads itself again. */
+    @Test
+    void theTokenPageStaysCurrentWithoutScripts() throws Exception {
+        days.open(receptionist, queueId);
+        String path = joinRedirect("Asha", "", UUID.randomUUID());
+
+        String reload = "<noscript><meta http-equiv=\"refresh\" content=\"30\"></noscript>";
+        mvc.perform(get(path)).andExpect(content().string(containsString(reload)));
+        mvc.perform(get("/login")).andExpect(content().string(not(containsString("http-equiv"))));
+    }
+
     @Test
     void unknownTokenIs404() throws Exception {
         mvc.perform(get("/t/doesnotexist0000000000")).andExpect(status().isNotFound());
@@ -425,7 +437,7 @@ class LivePagesIT extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("General OPD")))
                 .andExpect(content().string(containsString("Call next")))
                 .andExpect(content().string(containsString("csrf-token")))
-                .andExpect(content().string(containsString("/js/console.js")));
+                .andExpect(content().string(matchesPattern("(?s).*\"/js/console-[0-9a-f]{32}\\.js\".*")));
         mvc.perform(get("/staff/queues/" + queueId).with(as(admin))).andExpect(status().isOk());
         mvc.perform(get("/staff/queues/" + queueId).with(as(doctor))).andExpect(status().isOk());
     }

@@ -15,7 +15,10 @@
       const next = page.getElementById('today');
       const shown = document.getElementById('today');
       // unchanged: leave it alone, so a keyboard user does not lose their place
-      if (next && next.innerHTML !== shown.innerHTML) { shown.replaceWith(next); }
+      if (next && next.innerHTML !== shown.innerHTML) {
+        next.classList.add('still');
+        shown.replaceWith(next);
+      }
     } catch (e) { /* offline for a moment: the next round tries again */ }
   }
 

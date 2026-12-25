@@ -19,6 +19,8 @@
   let toastTimer = null;
   let callBusy = false; // a call-next is on its way, or was pressed a moment ago
   const CALL_PAUSE_MS = 1500;
+  let sending = 0; // requests on their way; app.css shows a line at the top while there are any
+  const shownIn = {}; // the token ids each list showed last, to point out the new ones
 
   // --- talking to the server ---
 
@@ -34,15 +36,18 @@
   async function post(path, body, extraHeaders) {
     const headers = Object.assign({ 'Content-Type': 'application/json' }, extraHeaders);
     headers[csrfHeader] = csrfToken;
-    const response = await fetch(api + path, {
-      method: 'POST',
-      headers: headers,
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
-    if (!response.ok) { throw data || { detail: T.error }; }
-    return data;
+    root.classList.toggle('sending', ++sending > 0);
+    try {
+      const answer = await Baari.request(api + path, {
+        method: 'POST',
+        headers: headers,
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (!answer.ok) { throw answer.data || { detail: T.error }; }
+      return answer.data;
+    } finally {
+      root.classList.toggle('sending', --sending > 0);
+    }
   }
 
   /** Runs an action; shows the server's message if it is refused; refreshes the board either way. */
@@ -59,8 +64,8 @@
 
   async function refresh() {
     try {
-      const response = await fetch(api + '/queues/' + queueId + '/board');
-      if (response.ok) { render(await response.json()); }
+      const answer = await Baari.request(api + '/queues/' + queueId + '/board');
+      if (answer.ok && answer.data) { render(answer.data); }
     } catch (e) { /* the stream banner already says we are offline */ }
   }
 
@@ -183,12 +188,18 @@
     // somebody is choosing a priority in this list right now: redrawing would shut the choice in
     // their face. Leaving the select redraws the list with the latest board.
     if (document.activeElement && document.activeElement.matches('select.priority') && list.contains(document.activeElement)) { return; }
-    list.replaceChildren();
+    const before = shownIn[listId];
+    shownIn[listId] = tokens.map(function (t) { return t.id; });
+    list.textContent = '';
     if (!tokens.length) {
       list.appendChild(el('li', 'none', T.empty));
       return;
     }
-    tokens.forEach(function (t) { list.appendChild(row(t, actionsFor(t))); });
+    tokens.forEach(function (t) {
+      const li = row(t, actionsFor(t));
+      if (before && before.indexOf(t.id) === -1) { li.classList.add('fresh'); }
+      list.appendChild(li);
+    });
   }
 
   function render(next) {
@@ -271,7 +282,7 @@
             toast((answered && problem.detail) || T.error);
             break;
           }
-          await new Promise(function (resolve) { setTimeout(resolve, 500); });
+          await new Promise(function (resolve) { setTimeout(resolve, tries * 1000); });
         }
       }
     } finally {

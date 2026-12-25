@@ -4,6 +4,7 @@
 <body class="patient">
 <main class="clinic">
   <p class="langs">
+    <button th:replace="~{layout :: themeButton}"></button>
     <a th:href="@{/c/{c}(c=${clinic.slug()},lang='en')}" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
     <a th:href="@{/c/{c}(c=${clinic.slug()},lang='hi')}" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
   </p>

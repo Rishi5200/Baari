@@ -1,22 +1,74 @@
 /* Hand-written stylesheet, no CSS framework (PLAN §12 Phase 3, ADR 0026).
-   Order: tokens, base, header, building blocks, forms and tables, then one block per screen. */
+   Order: tokens (light, dark), base, header, building blocks, forms and tables, one block per screen,
+   then motion. Colours are always tokens, so that dark mode (ADR 0028) is one block. */
 
-:root {
+/* paper and the TV look the same in both themes */
+:root, .poster, .slip, .tv {
+  color-scheme: light;
   --ink: #17231e;
   --muted: #5a6862;
   --line: #e1e7e4;
   --page: #f3f6f4;
   --card: #fff;
   --brand: #0b6e4f;
-  --brand-dark: #07503a;
+  --brand-dark: #07503a;  /* hover, and text on a tint */
+  --on-brand: #fff;
   --tint: #e6f3ed;
   --warn: #8a4b08;
   --warn-tint: #fdf0da;
   --bad: #b42318;
   --bad-tint: #fdeceb;
+  --bad-edge: #ecc4c0;
+  --chip: #e9eeeb;
+  --chip-ink: #46544e;
+  --field: #fff;
+  --field-edge: #c5d0cb;
+  --edge: #bcd2c8;
+  --faint: #687670;
+  --focus: #58b896;
+  --ring: #cfe8dd;
+  --dot: #2c9b73;
+  --head-row: #fafcfb;
+  /* busiest hours: the busier, the further from the card's colour */
+  --heat-0: #eef0f2; --heat-1: #d3ece2; --heat-2: #a3d6c2; --heat-3: #6bbb9e; --heat-4: #1f7f60; --heat-5: #07503a;
+  --heat-ink-high: #fff;
   --radius: 14px;
   --radius-small: 9px;
-  --shadow: 0 1px 2px rgb(23 35 30 / 5%), 0 6px 20px rgb(23 35 30 / 5%);
+  --shadow: 0 1px 2px rgba(23, 35, 30, .05), 0 6px 20px rgba(23, 35, 30, .05);
+  --shadow-menu: 0 10px 34px rgba(23, 35, 30, .16);
+}
+
+/* theme.js sets data-theme before the first paint: the person's choice, or else the device's */
+[data-theme=dark] {
+  color-scheme: dark;
+  --ink: #e7eeea;
+  --muted: #a3b3ab;
+  --line: #2a3832;
+  --page: #0d1512;
+  --card: #15201b;
+  --brand: #5fcba4;
+  --brand-dark: #8fdfc1;
+  --on-brand: #05251a;
+  --tint: #17372b;
+  --warn: #f3c274;
+  --warn-tint: #38290f;
+  --bad: #ff9f96;
+  --bad-tint: #42201d;
+  --bad-edge: #6b3430;
+  --chip: #24322c;
+  --chip-ink: #c3d0ca;
+  --field: #0f1814;
+  --field-edge: #64756d;
+  --edge: #3f5a4f;
+  --faint: #8d9c95;
+  --focus: #8fdfc1;
+  --ring: #245c48;
+  --dot: #5fcba4;
+  --head-row: #1a2721;
+  --heat-0: #1c2823; --heat-1: #1b4537; --heat-2: #21614c; --heat-3: #26735b; --heat-4: #5fc09d; --heat-5: #a9e6d0;
+  --heat-ink-high: #05251a;
+  --shadow: none;
+  --shadow-menu: 0 10px 34px rgba(0, 0, 0, .6);
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +92,7 @@ h2 { font-size: 1.2rem; line-height: 1.3; margin: 2rem 0 .75rem; }
 h3 { font-size: 1rem; margin: 0 0 .75rem; }
 p { margin: 0 0 1rem; }
 a { color: var(--brand); text-underline-offset: .2em; }
-:focus-visible { outline: 3px solid #58b896; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .muted { color: var(--muted); }
 .small { font-size: .875rem; }
@@ -60,6 +112,7 @@ kbd {
 }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.25rem; font-weight: 700; color: var(--ink); text-decoration: none; }
 .brand img { width: 1.9rem; height: 1.9rem; display: block; }
+[data-theme=dark] .brand img { filter: brightness(1.5); }
 .topbar nav { display: flex; gap: .25rem; flex: 1; }
 .topbar nav a {
   padding: .45rem .8rem; border-radius: var(--radius-small); color: var(--muted);
@@ -73,13 +126,13 @@ kbd {
 .menu > summary::-webkit-details-marker { display: none; }
 .menu-panel {
   position: absolute; right: 0; top: calc(100% + .4rem); z-index: 6; min-width: 14rem; padding: .5rem;
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 34px rgb(23 35 30 / 16%);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-menu);
 }
 .who > summary { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; }
 .who > summary:hover { background: var(--page); }
 .avatar {
   display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
-  background: var(--brand); color: #fff; font-weight: 700; text-transform: uppercase;
+  background: var(--brand); color: var(--on-brand); font-weight: 700; text-transform: uppercase;
 }
 .who-name { line-height: 1.2; font-weight: 600; }
 .who-name small { display: block; font-weight: 400; color: var(--muted); }
@@ -108,21 +161,21 @@ kbd {
 button, a.button {
   display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
   min-height: 2.75rem; padding: .55rem 1.15rem; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.2;
-  color: #fff; background: var(--brand); border: 1px solid var(--brand); border-radius: var(--radius-small);
+  color: var(--on-brand); background: var(--brand); border: 1px solid var(--brand); border-radius: var(--radius-small);
   text-decoration: none; cursor: pointer;
 }
 button:hover, a.button:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.big { width: 100%; min-height: 3.5rem; font-size: 1.15rem; }
-button.secondary, a.button.secondary { background: var(--card); color: var(--brand); border-color: #bcd2c8; }
+button.secondary, a.button.secondary { background: var(--card); color: var(--brand); border-color: var(--edge); }
 button.secondary:hover, a.button.secondary:hover { background: var(--tint); }
-button.danger { background: var(--card); color: var(--bad); border-color: #ecc4c0; }
+button.danger { background: var(--card); color: var(--bad); border-color: var(--bad-edge); }
 button.danger:hover { background: var(--bad-tint); }
 button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--brand); font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
 
 .pill {
   display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .75rem; border-radius: 99px;
-  background: #e9eeeb; color: #46544e; font-size: .9rem; font-weight: 600; white-space: nowrap;
+  background: var(--chip); color: var(--chip-ink); font-size: .9rem; font-weight: 600; white-space: nowrap;
 }
 .pill::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentcolor; }
 .pill.open { background: var(--tint); color: var(--brand-dark); }
@@ -131,7 +184,7 @@ button.link { min-height: 0; padding: 0; border: 0; background: none; color: var
 .after-card { margin-top: 1rem; }
 td > div.badge { width: fit-content; }
 .badge { background: var(--warn-tint); color: var(--warn); padding: .1rem .55rem; border-radius: 99px; font-size: .8rem; font-weight: 600; }
-.count { display: inline-block; min-width: 1.7rem; padding: .05rem .5rem; border-radius: 99px; background: #e9eeeb; font-size: .9rem; text-align: center; }
+.count { display: inline-block; min-width: 1.7rem; padding: .05rem .5rem; border-radius: 99px; background: var(--chip); font-size: .9rem; text-align: center; }
 
 .alert { padding: .8rem 1rem; border-radius: var(--radius-small); background: var(--tint); color: var(--brand-dark); }
 .alert.error { background: var(--bad-tint); color: var(--bad); }
@@ -142,17 +195,27 @@ td > div.badge { width: fit-content; }
 .langs a { width: auto; padding: .3rem .75rem; border-radius: 99px; color: var(--muted); text-decoration: none; font-size: .9rem; font-weight: 600; }
 .langs a.on { background: var(--tint); color: var(--brand-dark); }
 
+/* the dark mode switch: a line in the staff menu, only the half-filled circle on patient pages */
+.theme-icon {
+  flex: none; width: 1.15rem; height: 1.15rem; border: 2px solid currentcolor; border-radius: 50%;
+  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
+}
+.menu-panel .theme { display: flex; justify-content: flex-start; }
+.langs .theme { width: 2.75rem; min-height: 2.75rem; margin: -.4rem auto -.4rem 0; padding: 0; border: 0; background: none; color: var(--muted); }
+.langs .theme:hover { color: var(--ink); }
+.langs .theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* ---------- forms and tables ---------- */
 
 label { display: block; margin-bottom: 1.1rem; font-weight: 600; }
 label > .small, label small { font-weight: 400; color: var(--muted); }
 input, select, textarea {
   display: block; width: 100%; min-height: 2.85rem; margin-top: .35rem; padding: .5rem .75rem;
-  font: inherit; font-weight: 400; color: var(--ink); background: #fff;
-  border: 1px solid #c5d0cb; border-radius: var(--radius-small);
+  font: inherit; font-weight: 400; color: var(--ink); background: var(--field);
+  border: 1px solid var(--field-edge); border-radius: var(--radius-small);
 }
-input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: 3px solid #cfe8dd; outline-offset: 0; }
-input::placeholder, textarea::placeholder { color: #7d8a84; }
+input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: 3px solid var(--ring); outline-offset: 0; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
 label.check { display: flex; gap: .65rem; align-items: flex-start; font-weight: 400; }
 label.check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--brand); }
 label small.field-error, .field-error { display: block; margin-top: .3rem; color: var(--bad); font-weight: 600; }
@@ -167,7 +230,7 @@ form.card { margin-bottom: 1.25rem; }
 .table-card { padding: 0; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .8rem 1.1rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-thead th { font-size: .85rem; font-weight: 600; color: var(--muted); background: #fafcfb; white-space: nowrap; }
+thead th { font-size: .85rem; font-weight: 600; color: var(--muted); background: var(--head-row); white-space: nowrap; }
 tbody tr:last-child > * { border-bottom: 0; }
 tr.inactive td { color: var(--muted); }
 td.actions { text-align: right; white-space: nowrap; }
@@ -210,11 +273,11 @@ body.plain button { width: 100%; }
 .facts div { padding: .8rem 1rem; border-radius: var(--radius-small); background: var(--page); }
 .facts dt { font-size: .875rem; color: var(--muted); }
 .facts dd { margin: 0; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
-.facts dd.none { color: #8b9892; }
+.facts dd.none { color: var(--faint); }
 .queue-card .button { width: 100%; margin-top: auto; }
 .manage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .manage a { color: var(--ink); text-decoration: none; }
-.manage a:hover { border-color: #8fc4ae; }
+.manage a:hover { border-color: var(--brand); }
 .manage strong { display: block; color: var(--brand); }
 .manage span { color: var(--muted); font-size: .925rem; }
 
@@ -257,7 +320,7 @@ li.none { color: var(--muted); }
 .now-lists li.token .actions { flex-basis: 100%; margin: .25rem 0 0; }
 .now-lists li.token .actions > button:first-child { flex: 1; }
 
-.more > summary { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid #bcd2c8; background: var(--card); color: var(--brand); font-weight: 700; }
+.more > summary { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--edge); background: var(--card); color: var(--brand); font-weight: 700; }
 .more > summary:hover { background: var(--tint); }
 .more .menu-panel label { margin: 0; padding: .4rem .7rem .7rem; font-size: .9rem; }
 .more .menu-panel button { justify-content: flex-start; color: var(--bad); }
@@ -292,8 +355,8 @@ body.patient main.clinic { max-width: 58rem; }
 .doctor .avatar { flex: none; width: 3rem; height: 3rem; font-size: 1.3rem; background: var(--tint); color: var(--brand-dark); }
 .speciality { display: block; margin: 0; color: var(--brand); font-weight: 600; }
 .when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin: 0; }
-.when .dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: #2c9b73; }
-.when.later .dot { background: #9aa8a1; }
+.when .dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--dot); }
+.when.later .dot { background: var(--faint); }
 .when.away { color: var(--warn); }
 .when.away .dot { background: currentcolor; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
@@ -320,7 +383,7 @@ body.patient main.clinic { max-width: 58rem; }
 .ticket { padding: 0; margin: 1rem 0; text-align: center; }
 .ticket-top { padding: 1.5rem 1.25rem 1.25rem; }
 .ticket-top h1 { margin: 0; font-size: 1.05rem; color: var(--muted); font-weight: 600; letter-spacing: 0; }
-.ticket .code { margin: .2rem 0 .5rem; font-size: clamp(3.6rem, 19vw, 5rem); font-weight: 800; line-height: 1.1; color: var(--brand-dark); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ticket .code { margin: .2rem 0 .5rem; font-size: 4rem; font-size: clamp(3.6rem, 19vw, 5rem); font-weight: 800; line-height: 1.1; color: var(--brand-dark); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .status { display: inline-block; margin: 0; padding: .3rem 1rem; border-radius: 99px; background: var(--tint); color: var(--brand-dark); font-weight: 600; }
 .ticket-tear { position: relative; border-top: 2px dashed var(--line); }
 .ticket-tear::before, .ticket-tear::after { content: ""; position: absolute; top: -.7rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--page); border: 1px solid var(--line); }
@@ -345,7 +408,7 @@ body.patient main.clinic { max-width: 58rem; }
 /* a mouse means a computer: there the alert is wanted on the phone, so offer a code to scan */
 @media (hover: hover) and (min-width: 40rem) {
   .telegram-qr { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-  .telegram-qr svg { flex: none; width: 8.5rem; height: 8.5rem; border: 1px solid var(--line); border-radius: var(--radius-small); }
+  .telegram-qr svg { flex: none; width: 8.5rem; height: 8.5rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-small); }
   .telegram-qr p { margin: 0; }
 }
 #cancel-form { text-align: center; }
@@ -353,11 +416,11 @@ body.patient main.clinic { max-width: 58rem; }
 #cancel-form button:hover { color: var(--bad); }
 
 .called {
-  position: fixed; inset: 0; z-index: 10; padding: 1rem; background: var(--brand); color: #fff;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; padding: 1rem; background: #0b6e4f; color: #fff;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
 }
 .called h1 { font-size: 2rem; }
-.called .code { margin: 0; font-size: min(7rem, 24vw); font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.called .code { margin: 0; font-size: 5rem; font-size: min(7rem, 24vw); font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .called .room { font-size: 1.7rem; font-weight: 600; }
 
 /* ---------- waiting-room TV: big type, high contrast, readable from across a room ---------- */
@@ -399,7 +462,12 @@ body.poster .lead { font-size: 1.4rem; }
 .poster-qr svg { display: block; width: 11cm; max-width: 100%; height: auto; margin: 1rem auto; }
 body.poster .join-url { font-size: 1.2rem; font-weight: 600; word-break: break-all; color: var(--muted); }
 .no-print { display: flex; justify-content: center; align-items: center; gap: 1.25rem; }
-@media print { .no-print, .topbar { display: none !important; } body { background: #fff; } }
+@media print {
+  .no-print, .topbar { display: none !important; }
+  /* paper is white whatever the screen is */
+  [data-theme=dark] { --ink: #17231e; --muted: #5a6862; --line: #e1e7e4; --card: #fff; --head-row: #fff; }
+  body { background: #fff; }
+}
 
 /* ---------- paper slip for a patient added at the desk, sized for a receipt printer ---------- */
 
@@ -425,12 +493,12 @@ table.figures td { font-variant-numeric: tabular-nums; }
 table.heat { border-collapse: separate; border-spacing: 2px; }
 table.heat th { border: 0; padding: .25rem .4rem; background: none; font-size: .85rem; font-weight: 500; color: var(--muted); text-align: center; }
 table.heat td { border: 0; border-radius: 3px; padding: .4rem; min-width: 2.6rem; text-align: center; font-variant-numeric: tabular-nums; }
-.heat-0 { background: #eef0f2; }
-.heat-1 { background: #d3ece2; }
-.heat-2 { background: #a3d6c2; }
-.heat-3 { background: #6bbb9e; }
-.heat-4 { background: #1f7f60; color: #fff; }
-.heat-5 { background: #07503a; color: #fff; }
+.heat-0 { background: var(--heat-0); }
+.heat-1 { background: var(--heat-1); }
+.heat-2 { background: var(--heat-2); }
+.heat-3 { background: var(--heat-3); }
+.heat-4 { background: var(--heat-4); color: var(--heat-ink-high); }
+.heat-5 { background: var(--heat-5); color: var(--heat-ink-high); }
 .nowrap, .table-card td:first-child { white-space: nowrap; }
 .table-card + p { margin-top: 1rem; }
 
@@ -452,3 +520,59 @@ table.heat td { border: 0; border-radius: 3px; padding: .4rem; min-width: 2.6rem
   .hours tbody th { grid-column: 1 / -1; }
   .hours input { width: 100%; }
 }
+
+/* ---------- waiting for the network ---------- */
+
+/* forms.js marks a form that is on its way: on a slow line the page must show that the tap counted */
+form[data-sent] button[type=submit] { opacity: .75; }
+form[data-sent] button[type=submit]::after {
+  content: ""; width: 1em; height: 1em; border: 2px solid currentcolor; border-right-color: transparent; border-radius: 50%;
+}
+
+/* the console sends without loading a new page: a thin line at the top while the answer is on its way,
+   and only if that takes long enough to wonder */
+.sending::before {
+  content: ""; position: fixed; top: 0; left: 0; z-index: 20; width: 100%; height: 3px; background: var(--brand);
+  animation: wait 1.2s ease-in-out .3s infinite backwards; transform-origin: left;
+}
+@keyframes wait { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- browsers before 2021, which know neither aspect-ratio nor gap in a flex row ---------- */
+
+@supports not (aspect-ratio: 1) {
+  .topbar nav > *, .langs > *, .toolbar > *, .title-line > *, .callbar > *, .page-head > *, .form-actions > *,
+  li.token > *, li.token .actions > *, .now-serving > *, .queue-card header > * { margin: .2rem .3rem; }
+  .avatar, .theme-icon, .when > *, .pill::before, .brand img { margin-right: .5rem; }
+  button > * { margin: 0 .25rem; }
+  .who-row { margin-bottom: .8rem; }
+  .chips > * { margin: 0 .4rem .4rem 0; }
+  .doctor > * + *, .queue-card > * + * { margin-top: 1rem; }
+  .ways-in li > :first-child { margin-right: 1rem; }
+}
+
+/* ---------- motion: short, and only opacity and transform, which even an old phone draws smoothly ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  button, a.button { transition: transform .12s; }
+  button:active, a.button:active { transform: scale(.97); }
+
+  /* moves without fading in, so the text can be read from the first moment */
+  .card, .wait-now { animation: rise .28s ease-out; }
+  .still .card { animation: none; } /* today.js swapped it in */
+  .menu[open] > .menu-panel, .conn, .alert { animation: appear .16s ease-out; }
+  .doctor details[open] > :not(summary) { animation: appear .2s ease-out; }
+
+  /* Baari.show() adds this when a live value changes, so that the eye finds what is new */
+  .changed { animation: pop .5s ease-out; }
+  li.fresh { animation: arrive .45s ease-out; }
+  .pill.open::before { animation: breathe 2.4s ease-in-out infinite; }
+  .called { animation: appear .2s ease-out; }
+  .called .code { animation: pop .7s ease-out 3; }
+  form[data-sent] button[type=submit]::after { animation: turn .8s linear infinite; }
+}
+@keyframes rise { from { transform: translateY(.6rem); } }
+@keyframes appear { from { opacity: 0; transform: translateY(-.3rem); } }
+@keyframes pop { 35% { transform: scale(1.07); } }
+@keyframes arrive { from { opacity: 0; transform: translateX(-.75rem); } }
+@keyframes breathe { 50% { opacity: .35; } }
+@keyframes turn { to { transform: rotate(1turn); } }

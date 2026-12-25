@@ -77,8 +77,11 @@ class DoctorCards {
     /** Every doctor of the clinic with the queues they serve and the wait in each. */
     List<Card> of(PublicClinic clinic, Locale locale) {
         List<ServiceQueueView> queues = clinic.queues();
-        List<Row> rows = queues.stream()
-                .map(q -> row(clinic, q, eta.joinQueueView(clinic.clinic().slug(), q.slug())))
+        List<JoinQueueView> views = eta.joinQueueViews(
+                clinic.clinic().slug(),
+                queues.stream().map(ServiceQueueView::slug).toList());
+        List<Row> rows = IntStream.range(0, queues.size())
+                .mapToObj(i -> row(clinic, queues.get(i), views.get(i)))
                 .toList();
         LocalDateTime now = now(clinic.clinic().timezone());
         return clinic.doctors().stream()

@@ -6,12 +6,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title} + ' · Baari'">Baari</title>
-  <link rel="icon" type="image/svg+xml" th:href="@{/img/baari.svg}">
-  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <th:block th:replace="~{layout :: assets}"></th:block>
   <script th:src="@{/js/forms.js}" defer></script>
+  <!--/* A live page that can't run scripts still stays current: it loads itself again. */-->
+  <noscript th:if="${reloadSeconds != null}"><meta http-equiv="refresh" th:content="${reloadSeconds}"></noscript>
 </head>
 
 <body>
+
+<!--/* The person's choice, or else the device's, before anything is drawn. Rest: theme.js. */-->
+<th:block th:fragment="assets">
+  <script th:nonce="${cspNonce}">
+    (function (root) {
+      var theme;
+      try { theme = localStorage.getItem('baari-theme'); } catch (e) { /* storage switched off */ }
+      if (!theme && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) { theme = 'dark'; }
+      if (theme) { root.setAttribute('data-theme', theme); }
+    })(document.documentElement);
+  </script>
+  <link rel="icon" type="image/svg+xml" th:href="@{/img/baari.svg}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/js/theme.js}" defer></script>
+</th:block>
+
+<button th:fragment="themeButton" type="button" class="theme" hidden><span class="theme-icon" aria-hidden="true"></span>
+  <span class="theme-label" th:text="#{nav.dark}">Dark mode</span></button>
 
 <a th:fragment="brand" class="brand" th:href="@{/}"><img th:src="@{/img/baari.svg}" alt="" width="32" height="32">Baari</a>
 
@@ -43,6 +62,7 @@
         <a href="?lang=en" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
         <a href="?lang=hi" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
       </p>
+      <button th:replace="~{layout :: themeButton}"></button>
       <a th:href="@{/account/password}" th:text="#{account.password.nav}">Change password</a>
       <form method="post" th:action="@{/logout}">
         <button type="submit" th:text="#{nav.logout}">Log out</button>

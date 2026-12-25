@@ -5,6 +5,7 @@
 <main class="narrow" id="token"
       th:attr="data-stream=@{/api/public/tokens/{c}/stream(c=${publicCode})},data-status=${view.status()}">
   <p class="langs">
+    <button th:replace="~{layout :: themeButton}"></button>
     <a th:href="@{/t/{c}(c=${publicCode},lang='en')}" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
     <a th:href="@{/t/{c}(c=${publicCode},lang='hi')}" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
   </p>
@@ -91,7 +92,7 @@
     cancelConfirm: /*[[#{token.cancel.confirm}]]*/ 'Cancel your token?'
   };
 </script>
-<script th:src="@{/js/baari.js}"></script>
+<script th:src="@{/js/baari.js}" defer></script>
 <script th:src="@{/js/token.js}" defer></script>
 </body>
 </html>

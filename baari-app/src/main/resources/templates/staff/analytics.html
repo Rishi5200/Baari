@@ -26,7 +26,7 @@
     <h2>Busiest hours</h2>
     <p th:if="${#lists.isEmpty(busyHours.hours())}" class="muted">Nobody joined on these days.</p>
     <th:block th:unless="${#lists.isEmpty(busyHours.hours())}">
-      <p class="muted">How many patients joined in each hour, all the chosen days together. Darker means busier.</p>
+      <p class="muted">How many patients joined in each hour, all the chosen days together. The stronger the colour, the busier.</p>
       <div class="card scroll">
         <table class="heat">
           <thead>

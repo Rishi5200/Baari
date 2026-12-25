@@ -4,6 +4,7 @@
 <body class="patient">
 <main class="narrow">
   <p class="langs">
+    <button th:replace="~{layout :: themeButton}"></button>
     <a th:href="@{/j/{c}/{q}(c=${clinicSlug},q=${queueSlug},lang='en')}" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
     <a th:href="@{/j/{c}/{q}(c=${clinicSlug},q=${queueSlug},lang='hi')}" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
   </p>

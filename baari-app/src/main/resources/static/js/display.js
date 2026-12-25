@@ -5,13 +5,21 @@
   const T = window.BAARI_T;
   const byId = function (id) { return document.getElementById(id); };
 
+  let first = true; // the first snapshot repeats what the page already shows
+
+  /** Redraws a list; a code that was not in it before slides in, so that people look up. */
   function fill(list, items, build) {
-    list.replaceChildren();
+    const before = list.textContent;
+    list.textContent = '';
     if (!items.length) {
       list.appendChild(Baari.el('li', 'none', T.nobody));
       return;
     }
-    items.forEach(function (item) { list.appendChild(build(item)); });
+    items.forEach(function (item) {
+      const li = build(item);
+      if (!first && before.indexOf(item.code || item) === -1) { li.classList.add('fresh'); }
+      list.appendChild(li);
+    });
   }
 
   function render(board) {
@@ -26,6 +34,7 @@
       return li;
     });
     fill(byId('next'), board.next, function (code) { return Baari.el('li', null, code); });
+    first = false;
     byId('waiting').textContent = board.waiting;
 
     byId('doctor-start').textContent = board.doctorStartsAt ? T.doctorStart.replace('{0}', board.doctorStartsAt) : '';
@@ -56,9 +65,9 @@
   let shownWindow = String(join.dataset.window);
   async function refresh() {
     try {
-      const response = await fetch(join.dataset.src, { cache: 'no-store' });
-      if (response.ok) {
-        const link = await response.json();
+      const answer = await Baari.request(join.dataset.src);
+      if (answer.ok) {
+        const link = answer.data;
         url.textContent = join.dataset.base + link.path;
         // A new window means a new code: ask for the image again (the window in the URL defeats caches).
         if (String(link.window) !== shownWindow) {
