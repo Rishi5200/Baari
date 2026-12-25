@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${queue.name()} + ' · Baari'">Console · Baari</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/img/baari.svg}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <th:block th:replace="~{layout :: csrfMeta}"></th:block>
 </head>
@@ -11,54 +12,84 @@
 <header th:replace="~{layout :: topbar}"></header>
 <main id="console" class="wide"
       th:attr="data-queue-id=${queue.id()},data-stream=@{/api/staff/queues/{id}/stream(id=${queue.id()})},data-api=@{/api/staff}">
-  <div class="page-head">
-    <h1 th:text="${queue.name()}">General OPD</h1>
-    <span class="pill" id="day-status" th:text="#{console.day.notOpened}">Not opened today</span>
+  <div class="page-head console-head">
+    <div>
+      <a class="back small" th:href="@{/}">‹ <span th:text="#{console.back}">All queues</span></a>
+      <div class="title-line">
+        <h1 th:text="${queue.name()}">General OPD</h1>
+        <span class="pill" id="day-status" th:text="#{console.day.notOpened}">Not opened today</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="day-open" hidden th:text="#{console.day.open}">Open the day</button>
+      <button type="button" id="day-pause" class="secondary" hidden th:text="#{console.day.pause}">Pause new patients</button>
+      <button type="button" id="day-resume" hidden th:text="#{console.day.resume}">Let patients join again</button>
+      <button type="button" id="day-close" class="danger" hidden th:text="#{console.day.close}">Close the day</button>
+    </div>
   </div>
   <p class="conn" id="conn" hidden th:text="#{console.offline}">Connection lost.</p>
   <p class="alert error" id="toast" role="alert" hidden></p>
 
-  <div class="toolbar">
-    <button type="button" id="day-open" hidden th:text="#{console.day.open}">Open the day</button>
-    <button type="button" id="day-pause" class="secondary" hidden th:text="#{console.day.pause}">Pause</button>
-    <button type="button" id="day-resume" class="secondary" hidden th:text="#{console.day.resume}">Resume</button>
-    <button type="button" id="day-close" class="danger" hidden th:text="#{console.day.close}">Close the day</button>
+  <div class="console-grid">
+    <div class="console-col">
+    <section class="card">
+      <!--/* One sentence saying what to do next; console.js picks it from the state of the queue. */-->
+      <p class="step" id="step" aria-live="polite"></p>
+      <div class="callbar">
+        <label th:if="${chooseDoctor}">
+          <span th:text="#{console.doctor}">Doctor who is free</span>
+          <select id="doctor">
+            <option th:each="d : ${queueDoctors}" th:value="${d.id()}"
+                    th:text="${d.name()} + (${d.roomLabel() != null} ? ' · ' + ${d.roomLabel()} : '')">Dr. Name</option>
+          </select>
+        </label>
+        <button type="button" id="call-next"><span th:text="#{console.callNext}">Call next</span>
+          <small id="call-next-code"></small> <kbd>N</kbd></button>
+      </div>
+      <div class="now-lists">
+        <section><h2 th:text="#{console.section.called}">Called, not in yet</h2><ul class="tokens" id="list-called"></ul></section>
+        <section><h2 th:text="#{console.section.inConsultation}">With the doctor</h2><ul class="tokens" id="list-consult"></ul></section>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span th:text="#{console.section.waiting}">Waiting</span> <span class="count" id="count-waiting">0</span></h2>
+      <ul class="tokens" id="list-waiting"></ul>
+    </section>
+    </div>
+
+    <div class="console-col">
+    <form id="walkin" class="card walkin">
+      <h2 th:text="#{console.walkIn}">Add a patient</h2>
+      <label><span th:text="#{console.walkIn.name}">Name</span>
+        <input name="name" maxlength="60" required autocomplete="off"></label>
+      <label><span th:text="#{console.walkIn.phone}">Phone (optional)</span>
+        <input name="phone" type="tel" maxlength="30" autocomplete="off"></label>
+      <label><span th:text="#{console.walkIn.visit}">Visit</span>
+        <select name="visitType">
+          <option value="NEW" th:text="#{console.visit.NEW}">New visit</option>
+          <option value="FOLLOW_UP" th:text="#{console.visit.FOLLOW_UP}">Follow-up</option>
+        </select></label>
+      <label><span th:text="#{console.walkIn.priority}">Priority</span>
+        <select name="priority">
+          <option value="NORMAL" th:text="#{console.priority.NORMAL}">Normal</option>
+          <option value="PRIORITY" th:text="#{console.priority.PRIORITY}">Priority</option>
+          <option value="EMERGENCY" th:text="#{console.priority.EMERGENCY}">Emergency</option>
+        </select></label>
+      <button type="submit" th:text="#{console.walkIn.add}">Give a token</button>
+    </form>
+
+      <section class="card" id="noshow" hidden>
+        <h2 th:text="#{console.section.noShow}">Did not come</h2><ul class="tokens" id="list-noshow"></ul>
+      </section>
+      <details class="card finished">
+        <summary><span th:text="#{console.section.finished}">Finished today</span> <span class="count" id="count-finished">0</span></summary>
+        <ul class="tokens" id="list-finished"></ul>
+      </details>
+    </div>
   </div>
 
-  <div class="callbar">
-    <label th:if="${chooseDoctor}">
-      <span th:text="#{console.doctor}">Calling doctor</span>
-      <select id="doctor">
-        <option th:each="d : ${queueDoctors}" th:value="${d.id()}"
-                th:text="${d.name()} + (${d.roomLabel() != null} ? ' · ' + ${d.roomLabel()} : '')">Dr. Name</option>
-      </select>
-    </label>
-    <button type="button" id="call-next" class="big" th:text="#{console.callNext} + ' (N)'">Call next (N)</button>
-  </div>
-
-  <form id="walkin" class="walkin">
-    <h3 th:text="#{console.walkIn}">Add walk-in</h3>
-    <input name="name" maxlength="60" required th:placeholder="#{console.walkIn.name}">
-    <input name="phone" type="tel" maxlength="30" th:placeholder="#{console.walkIn.phone}">
-    <select name="visitType">
-      <option value="NEW" th:text="#{console.visit.NEW}">New</option>
-      <option value="FOLLOW_UP" th:text="#{console.visit.FOLLOW_UP}">Follow-up</option>
-    </select>
-    <select name="priority">
-      <option value="NORMAL" th:text="#{console.priority.NORMAL}">Normal</option>
-      <option value="PRIORITY" th:text="#{console.priority.PRIORITY}">Priority</option>
-      <option value="EMERGENCY" th:text="#{console.priority.EMERGENCY}">Emergency</option>
-    </select>
-    <button type="submit" th:text="#{console.walkIn.add}">Add</button>
-  </form>
-
-  <section><h2 th:text="#{console.section.called}">Called</h2><ul class="tokens" id="list-called"></ul></section>
-  <section><h2 th:text="#{console.section.inConsultation}">In consultation</h2><ul class="tokens" id="list-consult"></ul></section>
-  <section><h2 th:text="#{console.section.waiting}">Waiting</h2><ul class="tokens" id="list-waiting"></ul></section>
-  <section><h2 th:text="#{console.section.noShow}">No-show</h2><ul class="tokens" id="list-noshow"></ul></section>
-  <section><h2 th:text="#{console.section.finished}">Finished today</h2><ul class="tokens finished" id="list-finished"></ul></section>
-
-  <p class="muted small" th:text="#{console.shortcuts}">Shortcuts</p>
+  <p class="muted small keys" th:text="#{console.shortcuts}">Shortcuts</p>
 </main>
 
 <script th:inline="javascript" th:nonce="${cspNonce}">
@@ -78,6 +109,21 @@
       NEW: /*[[#{console.visit.NEW}]]*/ 'New',
       FOLLOW_UP: /*[[#{console.visit.FOLLOW_UP}]]*/ 'Follow-up'
     },
+    finished: {
+      COMPLETED: /*[[#{console.finished.COMPLETED}]]*/ 'Seen',
+      CANCELLED: /*[[#{console.finished.CANCELLED}]]*/ 'Cancelled',
+      EXPIRED: /*[[#{console.finished.EXPIRED}]]*/ 'Not seen'
+    },
+    step: {
+      open: /*[[#{console.step.open}]]*/ 'Open the day to start giving tokens.',
+      closed: /*[[#{console.step.closed}]]*/ 'This queue is closed for today.',
+      called: /*[[#{console.step.called('{0}')}]]*/ '{0} has been called.',
+      consult: /*[[#{console.step.consult('{0}')}]]*/ '{0} is with the doctor.',
+      call: /*[[#{console.step.call('{0}')}]]*/ '{0} is next.',
+      nobody: /*[[#{console.step.nobody}]]*/ 'Nobody is waiting.'
+    },
+    more: /*[[#{console.more}]]*/ 'More',
+    changePriority: /*[[#{console.walkIn.priority}]]*/ 'Priority',
     empty: /*[[#{console.empty}]]*/ 'Nobody',
     start: /*[[#{console.start}]]*/ 'Start',
     complete: /*[[#{console.complete}]]*/ 'Complete',
@@ -88,6 +134,7 @@
     cancelConfirm: /*[[#{console.cancel.confirm}]]*/ 'Cancel this token?',
     callThis: /*[[#{console.callThis}]]*/ 'Call',
     expected: /*[[#{console.expected('{0}', '{1}')}]]*/ 'Expected {0} (in about {1} min)',
+    expectedSoon: /*[[#{console.expected.soon}]]*/ 'any moment now',
     closeConfirm: /*[[#{console.day.close.confirm}]]*/ 'Close the queue for today?',
     error: /*[[#{console.error}]]*/ 'Something went wrong.'
   };

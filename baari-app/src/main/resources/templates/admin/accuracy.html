@@ -15,8 +15,9 @@
   <h2>Shown waits, last 14 days</h2>
   <p class="muted">How far the estimate shown to patients was from the wait that followed. Patients who never
     reached the doctor are not counted; the no-show rate is shown separately.</p>
-  <p th:if="${#lists.isEmpty(report.estimators())}" class="muted">No finished waits with a logged estimate yet.</p>
-  <table th:unless="${#lists.isEmpty(report.estimators())}">
+  <p th:if="${#lists.isEmpty(report.estimators())}" class="card empty">No finished waits with a logged estimate yet.</p>
+  <div class="card table-card" th:unless="${#lists.isEmpty(report.estimators())}">
+  <table>
     <thead><tr><th>Estimator</th><th>Estimates</th><th>Mean error</th><th>Inside the shown range</th></tr></thead>
     <tbody>
     <tr th:each="e : ${report.estimators()}">
@@ -27,6 +28,7 @@
     </tr>
     </tbody>
   </table>
+  </div>
   <p>
     Range widening factor: <strong th:text="${#numbers.formatDecimal(report.calibrationFactor(), 1, 1)}">1.5</strong>
     (adjusted nightly toward 60 to 70% of waits inside the range) ·
@@ -36,8 +38,9 @@
   <h2>Models</h2>
   <p class="muted">Trained nightly on days 60 to 8 before today and tested on the last 7 days. A model is used
     only if it beats the one in use (or the rolling averages) by at least 5% on the wait.</p>
-  <p th:if="${#lists.isEmpty(report.models())}" class="muted">No model trained yet.</p>
-  <table th:unless="${#lists.isEmpty(report.models())}">
+  <p th:if="${#lists.isEmpty(report.models())}" class="card empty">No model trained yet.</p>
+  <div class="card table-card" th:unless="${#lists.isEmpty(report.models())}">
+  <table>
     <thead>
     <tr><th>Version</th><th>Model</th><th>Status</th><th>Trained</th><th>Test days</th><th>Samples</th>
       <th>Consultation error</th><th>Wait error</th><th>Compared with</th></tr>
@@ -56,6 +59,7 @@
     </tr>
     </tbody>
   </table>
+  </div>
 </main>
 </body>
 </html>

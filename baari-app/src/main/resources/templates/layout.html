@@ -6,33 +6,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${title} + ' · Baari'">Baari</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/img/baari.svg}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 
 <body>
 
-<header th:fragment="topbar" class="topbar">
-  <a class="brand" th:href="@{/}">Baari</a>
+<a th:fragment="brand" class="brand" th:href="@{/}"><img th:src="@{/img/baari.svg}" alt="" width="32" height="32">Baari</a>
+
+<header th:fragment="topbar" class="topbar"><div class="topbar-in">
+  <a th:replace="~{layout :: brand}"></a>
   <nav th:if="${caller != null}">
-    <a th:if="${caller.role().name() == 'PLATFORM_ADMIN'}" th:href="@{/platform/clinics}">Clinics</a>
+    <a th:if="${caller.role().name() == 'PLATFORM_ADMIN'}" th:href="@{/platform/clinics}"
+       th:attr="aria-current=(${section == 'clinics'} ? 'page')" th:text="#{nav.clinics}">Clinics</a>
     <th:block th:if="${caller.clinicId() != null}">
-      <a th:href="@{/staff/queues}">Console</a>
-      <a th:href="@{/admin/doctors}">Doctors</a>
-      <a th:href="@{/admin/queues}">Queues</a>
-      <a th:if="${isClinicAdmin}" th:href="@{/admin/staff}">Staff</a>
-      <a th:if="${isClinicAdmin}" th:href="@{/admin/settings}">Settings</a>
-      <a th:if="${isClinicAdmin}" th:href="@{/staff/analytics}">Analytics</a>
-      <a th:if="${isClinicAdmin}" th:href="@{/admin/accuracy}">Accuracy</a>
+      <a th:href="@{/}" th:attr="aria-current=(${section == 'today'} ? 'page')" th:text="#{nav.today}">Today</a>
+      <a th:href="@{/admin/doctors}" th:attr="aria-current=(${section == 'doctors'} ? 'page')" th:text="#{nav.doctors}">Doctors</a>
+      <a th:href="@{/admin/queues}" th:attr="aria-current=(${section == 'queues'} ? 'page')" th:text="#{nav.queues}">Queue setup</a>
+      <th:block th:if="${isClinicAdmin}">
+        <a th:href="@{/admin/staff}" th:attr="aria-current=(${section == 'staff'} ? 'page')" th:text="#{nav.staff}">Staff</a>
+        <a th:href="@{/staff/analytics}" th:attr="aria-current=(${section == 'reports'} ? 'page')" th:text="#{nav.reports}">Reports</a>
+        <a th:href="@{/admin/settings}" th:attr="aria-current=(${section == 'settings'} ? 'page')" th:text="#{nav.settings}">Settings</a>
+      </th:block>
     </th:block>
   </nav>
-  <div class="who" th:if="${caller != null}">
-    <span th:text="${caller.username()} + ' · ' + ${caller.role()}">user · ROLE</span>
-    <a th:href="@{/account/password}" th:text="#{account.password.nav}">Change password</a>
-    <form method="post" th:action="@{/logout}" class="inline">
-      <button type="submit" class="link">Log out</button>
-    </form>
-  </div>
-</header>
+  <!--/* <details> opens the menu without any script. */-->
+  <details class="menu who" th:if="${caller != null}" th:attr="data-role=${caller.role()}">
+    <summary>
+      <span class="avatar" aria-hidden="true" th:text="${#strings.substring(caller.username(), 0, 1)}">r</span>
+      <span class="who-name"><span th:text="${caller.username()}">reception</span>
+        <small th:text="#{'role.' + ${caller.role()}}">Receptionist</small></span>
+    </summary>
+    <div class="menu-panel">
+      <p class="langs">
+        <a href="?lang=en" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
+        <a href="?lang=hi" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
+      </p>
+      <a th:href="@{/account/password}" th:text="#{account.password.nav}">Change password</a>
+      <form method="post" th:action="@{/logout}">
+        <button type="submit" th:text="#{nav.logout}">Log out</button>
+      </form>
+    </div>
+  </details>
+</div></header>
 
 <!--/* CSRF token for the console's fetch() calls. Only staff pages include this: on public pages
      touching the token would create a session for every patient. */-->

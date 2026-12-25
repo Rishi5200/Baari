@@ -10,8 +10,9 @@
   </div>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <p th:if="${#lists.isEmpty(doctors)}" class="muted">No doctors yet.</p>
-  <table th:unless="${#lists.isEmpty(doctors)}">
+  <p th:if="${#lists.isEmpty(doctors)}" class="card empty">No doctors yet.</p>
+  <div class="card table-card" th:unless="${#lists.isEmpty(doctors)}">
+  <table>
     <thead><tr><th>Name</th><th>Room</th><th>Hours</th><th>Status</th><th th:if="${isClinicAdmin}"></th></tr></thead>
     <tbody>
     <tr th:each="d : ${doctors}" th:classappend="${d.active()} ? '' : 'inactive'">
@@ -29,6 +30,7 @@
     </tr>
     </tbody>
   </table>
+  </div>
 </main>
 </body>
 </html>

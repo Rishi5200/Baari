@@ -30,7 +30,7 @@ class SecurityConfig {
     SecurityFilterChain staffSecurity(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                         // public
-                        .requestMatchers("/login", "/error", "/css/**", "/js/**", "/favicon.ico")
+                        .requestMatchers("/login", "/error", "/css/**", "/js/**", "/img/**", "/favicon.ico")
                         .permitAll()
                         // Actuator runs on the management port only (not forwarded by Caddy, ADR 0014);
                         // health for container probes, Prometheus for the scraper inside the network.

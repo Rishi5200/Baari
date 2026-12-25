@@ -35,17 +35,6 @@ class ConsolePages {
         this.queries = queries;
     }
 
-    /** The queues this person can run: all of the clinic's, or for a doctor only their own. */
-    @GetMapping
-    String list(StaffPrincipal caller, Model model) {
-        List<ServiceQueueView> mine = queues.list(caller).stream()
-                .filter(q -> caller.role() != StaffRole.DOCTOR
-                        || (caller.doctorId() != null && q.doctorIds().contains(caller.doctorId())))
-                .toList();
-        model.addAttribute("queues", mine);
-        return "staff/queues";
-    }
-
     @GetMapping("/{queueId}")
     String console(StaffPrincipal caller, @PathVariable UUID queueId, Model model) {
         // The board query is the access check (other clinic or unassigned doctor -> 404).

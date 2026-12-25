@@ -15,6 +15,7 @@ import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import com.baari.common.QrCode;
 import com.baari.common.crypto.FieldCipher;
 import com.baari.queue.IssuedToken;
 import com.baari.queue.JoinRequest;
@@ -305,7 +306,10 @@ class TelegramIT extends AbstractIntegrationTest {
         IssuedToken token = join(PatientLanguage.EN);
         assertThat(page(token))
                 .contains("https://t.me/baari_test_bot?start=" + token.publicCode())
-                .doesNotContain("class=\"telegram\" hidden");
+                .doesNotContain("class=\"telegram\" hidden")
+                // the same link as a code to scan, for people reading the page on a computer
+                .contains(QrCode.encode("https://t.me/baari_test_bot?start=" + token.publicCode())
+                        .toSvg());
 
         actions.cancelByPatient(token.publicCode());
         assertThat(page(token)).contains("class=\"telegram\" hidden");

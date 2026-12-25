@@ -455,6 +455,59 @@ class LivePagesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void homeShowsHowEachQueueIsDoingRightNow() throws Exception {
+        // before the day is opened: no numbers, and the button says what to do
+        mvc.perform(get("/").with(as(receptionist)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dr. Rajesh Sharma")))
+                .andExpect(content().string(containsString("Not opened today")))
+                .andExpect(content().string(containsString("Start this queue")))
+                .andExpect(content().string(containsString("href=\"/staff/queues/" + queueId + "\"")))
+                .andExpect(content().string(not(containsString("Manage the clinic"))));
+
+        days.open(receptionist, queueId);
+        joinRedirect("First", null, UUID.randomUUID());
+        joinRedirect("Second", null, UUID.randomUUID());
+        joinRedirect("Third", null, UUID.randomUUID());
+        actions.callNext(doctor, queueId, null);
+
+        mvc.perform(get("/").with(as(receptionist)))
+                .andExpect(content().string(containsString("class=\"pill open\"")))
+                .andExpect(content().string(containsString(">A-001</dd>")))
+                .andExpect(content().string(containsString("class=\"waiting-count\">2</dd>")))
+                // codes only: the home page is often left open where patients can see it
+                .andExpect(content().string(not(containsString("First"))));
+
+        days.close(receptionist, queueId);
+        mvc.perform(get("/").with(as(receptionist)))
+                .andExpect(content().string(containsString("class=\"pill closed\"")))
+                .andExpect(content().string(containsString("See the day")));
+    }
+
+    @Test
+    void homeSuitsTheRoleAndLanguage() throws Exception {
+        mvc.perform(get("/").with(as(admin)))
+                .andExpect(content().string(containsString("Manage the clinic")))
+                .andExpect(content().string(containsString("href=\"/admin/staff\"")));
+        mvc.perform(get("/").with(as(otherDoctor)))
+                .andExpect(content().string(containsString("Idle")))
+                .andExpect(content().string(not(containsString("General OPD"))));
+        // a login that lost its doctor runs no queue: told so, not shown everybody's
+        StaffPrincipal unassigned = new StaffPrincipal(UUID.randomUUID(), "nodoc", StaffRole.DOCTOR, clinic.id(), null);
+        mvc.perform(get("/").with(as(unassigned)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("There is no queue for you yet")));
+        // the platform admin has no clinic, so no queues to load
+        mvc.perform(get("/").with(as(PLATFORM)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/platform/clinics\"")))
+                .andExpect(content().string(not(containsString("Queues today"))));
+        mvc.perform(get("/").param("lang", "hi").with(as(receptionist)))
+                .andExpect(content().string(containsString("आज की कतारें")))
+                .andExpect(content().string(not(containsString("Queues today"))));
+    }
+
+    @Test
     void consoleListShowsAllQueuesToReceptionButOnlyOwnToDoctors() throws Exception {
         mvc.perform(get("/staff/queues").with(as(receptionist)))
                 .andExpect(content().string(containsString("General OPD")))

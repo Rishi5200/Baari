@@ -70,10 +70,11 @@ ABDM/ABHA integration (mention as future work only).
    of you"), ETA range ("about 20–30 min"), "Now serving A-012", buttons: Cancel, Get Telegram
    alerts. Updates live via SSE. When status becomes `CALLED`: full-screen "It's your turn,
    go to Room 2", vibration (`navigator.vibrate`) and sound if allowed.
-3. **Staff login** `/login`.
+3. **Staff login** `/login`, then **today's queues** `/`: one card per queue with its status, who is
+   being seen and how many wait (ADR 0026).
 4. **Queue console** `/staff/queues/{queueId}`: today's list (waiting / called / in consult /
-   done / no-show), big buttons: **Call next**, Start, Complete, No-show, Recall, Priority,
-   Add walk-in. Shows each waiting patient's predicted start time. Keyboard shortcuts
+   done / no-show), a sentence that says what to do next, big buttons: **Call next**, Start, Complete,
+   No-show, Recall, Add walk-in; priority and cancel behind "⋯" (ADR 0026). Shows each waiting patient's predicted start time. Keyboard shortcuts
    (`N` = call next, `C` = complete). Updates live via SSE.
 5. **TV display** `/display/{queueId}?key=…`: "Now serving A-012 → Room 2", next 5 display
    codes (no names), rotating QR code for joining (if ROTATING mode), typical wait.

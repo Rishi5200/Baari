@@ -2,6 +2,7 @@ package com.baari.web;
 
 import com.baari.common.DomainException;
 import com.baari.common.Ids;
+import com.baari.common.QrCode;
 import com.baari.eta.EtaService;
 import com.baari.eta.JoinQueueView;
 import com.baari.eta.PatientTokenView;
@@ -159,6 +160,15 @@ class PatientPages {
         model.addAttribute("eta", patient.eta());
         model.addAttribute("doctorStartsAt", patient.doctorStartsAt());
         model.addAttribute("publicCode", publicCode);
+        // set by the notification module (TelegramPageAdvice); null while no bot is configured
+        if (model.getAttribute("telegramBot") instanceof String bot) {
+            // For people reading this on a computer. The link holds their secret code, so the image is
+            // drawn into this page rather than served from an address of its own.
+            model.addAttribute(
+                    "telegramQr",
+                    QrCode.encode("https://t.me/" + bot + "?start=" + publicCode)
+                            .toSvg());
+        }
         return "patient/token";
     }
 

@@ -15,6 +15,7 @@
   // Predicted start per waiting token id. Only the stream carries it; the plain board fetch after a
   // button press does not, so the last value stays until the next stream snapshot.
   let estimates = {};
+  let openMenu = null; // id of the token whose "more" menu is open; the board is redrawn under it
   let toastTimer = null;
   let callBusy = false; // a call-next is on its way, or was pressed a moment ago
   const CALL_PAUSE_MS = 1500;
@@ -111,34 +112,78 @@
       option.selected = p === token.priority;
       select.appendChild(option);
     });
+    select.addEventListener('blur', function () { if (board) { render(board); } });
     select.addEventListener('change', function () {
+      select.blur();
       act('/tokens/' + token.id + '/priority', { priority: select.value });
     });
     return select;
   }
 
+  /** The rarely needed actions of a token, behind a "⋯" button so that the row stays calm. */
+  function moreMenu(token, withPriority) {
+    const menu = el('details', 'menu more');
+    const summary = el('summary', null, '⋯');
+    summary.setAttribute('aria-label', T.more + ': ' + token.displayCode);
+    menu.appendChild(summary);
+    const panel = el('div', 'menu-panel');
+    if (withPriority) {
+      const label = el('label', null, T.changePriority);
+      label.appendChild(prioritySelect(token));
+      panel.appendChild(label);
+    }
+    panel.appendChild(button(T.cancel, '', function () { cancel(token); }));
+    menu.appendChild(panel);
+    menu.open = openMenu === token.id;
+    summary.addEventListener('click', function () { openMenu = menu.open ? null : token.id; closeMenus(menu); });
+    return menu;
+  }
+
+  function closeMenus(except) {
+    document.querySelectorAll('.more[open]').forEach(function (m) { if (m !== except) { m.open = false; } });
+  }
+
   function row(token, actions) {
     const li = el('li', 'token ' + token.priority.toLowerCase());
     li.appendChild(el('strong', 'code', token.displayCode));
-    li.appendChild(el('span', 'name', token.patientName));
-    if (token.priority !== 'NORMAL') { li.appendChild(el('span', 'badge', T.priority[token.priority])); }
-    li.appendChild(el('span', 'muted', T.visit[token.visitType] || ''));
-    if (token.phoneLast4) { li.appendChild(el('span', 'muted', '···' + token.phoneLast4)); }
-    const estimate = estimates[token.id];
+
+    const person = el('span', 'person');
+    person.appendChild(el('span', 'name', token.patientName));
+    if (token.priority !== 'NORMAL') { person.appendChild(el('span', 'badge', T.priority[token.priority])); }
+    const details = [T.visit[token.visitType] || ''];
+    if (token.phoneLast4) { details.push('···' + token.phoneLast4); }
+    const estimate = token.status === 'WAITING' && estimates[token.id];
     if (estimate) {
       const time = new Date(estimate.expectedStartAt)
         .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const minutes = Math.round(estimate.waitSeconds / 60);
-      li.appendChild(el('span', 'muted eta', T.expected.replace('{0}', time).replace('{1}', minutes)));
+      details.push(minutes < 1 ? T.expectedSoon : T.expected.replace('{0}', time).replace('{1}', minutes));
     }
+    person.appendChild(el('span', 'meta', details.filter(Boolean).join(' · ')));
+    li.appendChild(person);
+
     const box = el('span', 'actions');
     actions.forEach(function (a) { box.appendChild(a); });
     li.appendChild(box);
     return li;
   }
 
+  /** What the person at the desk should do next. A called patient comes first: they are at the door. */
+  function nextStep(status) {
+    if (status === 'NOT_OPENED') { return T.step.open; }
+    if (status === 'CLOSED') { return T.step.closed; }
+    const codes = function (tokens) { return tokens.map(function (t) { return t.displayCode; }).join(', '); };
+    if (board.called.length) { return T.step.called.replace('{0}', codes(board.called)); }
+    if (board.inConsultation.length) { return T.step.consult.replace('{0}', codes(board.inConsultation)); }
+    if (board.waiting.length) { return T.step.call.replace('{0}', board.waiting[0].displayCode); }
+    return T.step.nobody;
+  }
+
   function fill(listId, tokens, actionsFor) {
     const list = byId(listId);
+    // somebody is choosing a priority in this list right now: redrawing would shut the choice in
+    // their face. Leaving the select redraws the list with the latest board.
+    if (document.activeElement && document.activeElement.matches('select.priority') && list.contains(document.activeElement)) { return; }
     list.replaceChildren();
     if (!tokens.length) {
       list.appendChild(el('li', 'none', T.empty));
@@ -158,31 +203,37 @@
     byId('day-resume').hidden = status !== 'PAUSED';
     byId('day-close').hidden = status !== 'OPEN' && status !== 'PAUSED';
     showCallButton();
+    byId('step').textContent = nextStep(status);
+    // while somebody is at the door or inside, the green button is theirs; calling on stays possible
+    byId('call-next').classList.toggle('secondary', board.called.length + board.inConsultation.length > 0);
+    byId('call-next-code').textContent = board.waiting.length ? board.waiting[0].displayCode : '';
+    byId('count-waiting').textContent = board.waiting.length;
+    byId('count-finished').textContent = board.finished.length;
+    byId('noshow').hidden = !board.noShow.length;
     byId('walkin').querySelector('button').disabled = status === 'NOT_OPENED' || status === 'CLOSED';
 
     fill('list-called', board.called, function (t) {
       return [
         button(T.start, '', function () { act('/tokens/' + t.id + '/start'); }),
         button(T.noShow, 'secondary', function () { noShow(t); }),
-        button(T.cancel, 'secondary', function () { cancel(t); })
+        moreMenu(t, false)
       ];
     });
     fill('list-consult', board.inConsultation, function (t) {
-      return [button(T.complete + ' (C)', '', function () { act('/tokens/' + t.id + '/complete'); })];
+      return [button(T.complete, '', function () { act('/tokens/' + t.id + '/complete'); })];
     });
     fill('list-waiting', board.waiting, function (t) {
       return [
-        prioritySelect(t),
         button(T.callThis, 'secondary', function () { act('/tokens/' + t.id + '/call', doctorId()); }),
-        button(T.cancel, 'secondary', function () { cancel(t); })
+        moreMenu(t, true)
       ];
     });
     fill('list-noshow', board.noShow, function (t) {
-      return [button(T.recall, '', function () { act('/tokens/' + t.id + '/recall'); })];
+      return [button(T.recall, 'secondary', function () { act('/tokens/' + t.id + '/recall'); })];
     });
     // The newest ones first; a long day would otherwise push everything else off the screen.
     fill('list-finished', board.finished.slice().reverse().slice(0, 15), function (t) {
-      return [el('span', 'muted', t.status)];
+      return [el('span', 'muted', T.finished[t.status] || t.status)];
     });
   }
 
@@ -251,11 +302,17 @@
     }
   });
 
+  // a click anywhere else, or Escape, closes an open "more" menu
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.more')) { openMenu = null; closeMenus(null); }
+  });
+
   document.addEventListener('keydown', function (event) {
     const target = event.target;
+    if (event.key === 'Escape') { openMenu = null; closeMenus(null); }
     // repeat: the key is being held down, which must not press the button again and again
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) { return; }
-    if (target.matches('input, select, textarea')) { return; }
+    if (target instanceof Element && target.matches('input, select, textarea')) { return; }
     if (event.key === 'n' || event.key === 'N') {
       event.preventDefault();
       if (!byId('call-next').disabled) { callNext(); }

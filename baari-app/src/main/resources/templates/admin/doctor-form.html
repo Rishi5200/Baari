@@ -3,11 +3,11 @@
 <head th:replace="~{layout :: head(${doctorId == null} ? 'Add doctor' : 'Edit doctor')}"></head>
 <body>
 <header th:replace="~{layout :: topbar}"></header>
-<main class="narrow">
+<main class="hours-form">
   <h1 th:text="${doctorId == null} ? 'Add doctor' : 'Edit doctor'">Add doctor</h1>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="post"
+  <form method="post" class="card"
         th:action="${doctorId == null} ? @{/admin/doctors} : @{/admin/doctors/{id}(id=${doctorId})}">
     <label>Name
       <input type="text" name="name" th:value="${form.name()}" required maxlength="120">
@@ -36,8 +36,10 @@
       </table>
       <small th:replace="~{layout :: fieldError('hours')}"></small>
     </fieldset>
-    <button type="submit">Save</button>
-    <a th:href="@{/admin/doctors}">Cancel</a>
+    <div class="form-actions">
+      <button type="submit">Save</button>
+      <a th:href="@{/admin/doctors}">Cancel</a>
+    </div>
   </form>
 </main>
 </body>

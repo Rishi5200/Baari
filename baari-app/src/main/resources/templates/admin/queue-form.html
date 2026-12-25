@@ -7,33 +7,33 @@
   <h1 th:text="${queueId == null} ? 'Add queue' : 'Edit queue'">Add queue</h1>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="post"
+  <form method="post" class="card"
         th:action="${queueId == null} ? @{/admin/queues} : @{/admin/queues/{id}(id=${queueId})}">
-    <label th:if="${queueId == null}">Slug (used in the QR link; cannot be changed later)
+    <label th:if="${queueId == null}">Link name (part of the QR link; cannot be changed later)
       <input type="text" name="slug" th:value="${form.slug()}" required maxlength="60"
              pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="general">
       <small th:replace="~{layout :: fieldError('slug')}"></small>
     </label>
-    <p th:unless="${queueId == null}">Slug: <code th:text="${form.slug()}">general</code></p>
+    <p th:unless="${queueId == null}">Link name: <code th:text="${form.slug()}">general</code></p>
 
     <label>Name
       <input type="text" name="name" th:value="${form.name()}" required maxlength="120">
       <small th:replace="~{layout :: fieldError('name')}"></small>
     </label>
 
-    <label>Mode
+    <label>Who serves this queue
       <select name="mode">
-        <option th:each="m : ${queueModes}" th:value="${m}" th:text="${m}"
-                th:selected="${m == form.mode()}">POOL</option>
+        <option th:each="m : ${queueModes}" th:value="${m}" th:text="#{'mode.' + ${m}}"
+                th:selected="${m == form.mode()}">Shared by doctors</option>
       </select>
-      <small class="muted">SINGLE: one doctor. POOL: any assigned doctor takes the next patient.</small>
+      <small class="muted">When several doctors share a queue, the next patient goes to whoever is free.</small>
       <small th:replace="~{layout :: fieldError('mode')}"></small>
     </label>
 
     <label>QR code
       <select name="qrMode">
-        <option th:each="m : ${qrModes}" th:value="${m}" th:text="${m}"
-                th:selected="${m == form.qrMode()}">STATIC</option>
+        <option th:each="m : ${qrModes}" th:value="${m}" th:text="#{'qr.' + ${m}}"
+                th:selected="${m == form.qrMode()}">Printed poster</option>
       </select>
       <small th:replace="~{layout :: fieldError('qrMode')}"></small>
     </label>
@@ -53,8 +53,10 @@
       </label>
     </fieldset>
 
-    <button type="submit">Save</button>
-    <a th:href="@{/admin/queues}">Cancel</a>
+    <div class="form-actions">
+      <button type="submit">Save</button>
+      <a th:href="@{/admin/queues}">Cancel</a>
+    </div>
   </form>
 </main>
 </body>

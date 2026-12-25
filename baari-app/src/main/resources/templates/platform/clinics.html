@@ -10,9 +10,10 @@
   </div>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <p th:if="${#lists.isEmpty(clinics)}" class="muted">No clinics yet.</p>
-  <table th:unless="${#lists.isEmpty(clinics)}">
-    <thead><tr><th>Slug</th><th>Name</th><th>Time zone</th></tr></thead>
+  <p th:if="${#lists.isEmpty(clinics)}" class="card empty">No clinics yet.</p>
+  <div class="card table-card" th:unless="${#lists.isEmpty(clinics)}">
+  <table>
+    <thead><tr><th>Link name</th><th>Name</th><th>Time zone</th></tr></thead>
     <tbody>
     <tr th:each="c : ${clinics}">
       <td><code th:text="${c.slug()}">sharma-clinic</code></td>
@@ -21,6 +22,7 @@
     </tr>
     </tbody>
   </table>
+  </div>
 </main>
 </body>
 </html>

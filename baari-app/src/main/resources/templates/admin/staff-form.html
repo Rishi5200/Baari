@@ -7,7 +7,7 @@
   <h1>Add staff login</h1>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="post" th:action="@{/admin/staff}">
+  <form method="post" class="card" th:action="@{/admin/staff}">
     <label>Username (lowercase letters, digits, . _ -)
       <input type="text" name="username" th:value="${form.username()}" required
              pattern="[a-z0-9._\-]{3,40}" autocomplete="off">
@@ -19,12 +19,12 @@
     </label>
     <label>Role
       <select name="role">
-        <option th:each="r : ${clinicRoles}" th:value="${r}" th:text="${r}"
+        <option th:each="r : ${clinicRoles}" th:value="${r}" th:text="#{'role.' + ${r}}"
                 th:selected="${r == form.role()}">RECEPTIONIST</option>
       </select>
       <small th:replace="~{layout :: fieldError('role')}"></small>
     </label>
-    <label>Doctor (only for the DOCTOR role)
+    <label>Which doctor (only for a doctor login)
       <select name="doctorId">
         <option value="">—</option>
         <option th:each="d : ${doctors}" th:value="${d.id()}" th:text="${d.name()}"
@@ -32,8 +32,10 @@
       </select>
       <small th:replace="~{layout :: fieldError('doctorId')}"></small>
     </label>
-    <button type="submit">Create login</button>
-    <a th:href="@{/admin/staff}">Cancel</a>
+    <div class="form-actions">
+      <button type="submit">Create login</button>
+      <a th:href="@{/admin/staff}">Cancel</a>
+    </div>
   </form>
 </main>
 </body>

@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('Staff login')}"></head>
-<body>
-<main class="narrow">
-  <h1>Baari staff login</h1>
+<body class="plain">
+<main>
+  <a th:replace="~{layout :: brand}"></a>
+  <div class="card">
+  <h1>Staff login</h1>
 
   <!--/* One message for every failure (wrong password, unknown user, locked, disabled), so the
          page never reveals which usernames exist. */-->
@@ -21,8 +23,9 @@
     <label>Password
       <input type="password" name="password" autocomplete="current-password" required>
     </label>
-    <button type="submit">Log in</button>
+    <button type="submit" class="big">Log in</button>
   </form>
+  </div>
 </main>
 </body>
 </html>

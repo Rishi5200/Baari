@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Analytics')}"></head>
+<head th:replace="~{layout :: head('Reports')}"></head>
 <body>
 <header th:replace="~{layout :: topbar}"></header>
 <main class="wide">
-  <h1>Analytics</h1>
+  <h1>Reports</h1>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="get" th:action="@{/staff/analytics}" class="range">
+  <form method="get" th:action="@{/staff/analytics}" class="card range">
     <label>From <input type="date" name="from" th:value="${report.from()}" required></label>
     <label>To <input type="date" name="to" th:value="${report.to()}" required></label>
     <button type="submit">Show</button>
   </form>
 
-  <p th:if="${#lists.isEmpty(report.days())}" class="muted">No queue was open on these days.</p>
+  <p th:if="${#lists.isEmpty(report.days())}" class="card empty">No queue was open on these days.</p>
 
   <th:block th:unless="${#lists.isEmpty(report.days())}" th:with="t=${report.total()}">
     <dl class="tiles">
@@ -27,7 +27,7 @@
     <p th:if="${#lists.isEmpty(busyHours.hours())}" class="muted">Nobody joined on these days.</p>
     <th:block th:unless="${#lists.isEmpty(busyHours.hours())}">
       <p class="muted">How many patients joined in each hour, all the chosen days together. Darker means busier.</p>
-      <div class="scroll">
+      <div class="card scroll">
         <table class="heat">
           <thead>
           <tr><th scope="col">Day</th><th scope="col" th:each="h : ${busyHours.hours()}" th:text="${#numbers.formatInteger(h, 2)} + ':00'">09:00</th></tr>
@@ -45,7 +45,7 @@
     </th:block>
 
     <h2>Day by day</h2>
-    <div class="scroll">
+    <div class="card table-card">
       <table class="figures">
         <thead>
         <tr><th>Day</th><th>Joined</th><th>Served</th><th>Median wait</th><th>90% waited at most</th>

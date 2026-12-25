@@ -35,7 +35,7 @@ on their phone, so they can step out and come back in time.
   like `A-017`, and follow their position and a wait range that updates live. They can cancel. Pages
   and alerts are in English or Hindi. The clinic prints a QR poster for the door; for
   queues in rotating mode, the TV shows a QR code that changes every minute, so nobody can join from home.
-- **Reception** opens the day, adds walk-ins, marks priority (elderly, pregnant, disabled) and
+- **Reception** starts from today's queues, and the page says what to do next. They open the day, add walk-ins, marks priority (elderly, pregnant, disabled) and
   emergencies, and calls, starts, completes, marks no-shows and recalls them.
 - **Doctors** call their next patient. A queue can be served by one doctor or a pool of doctors.
 - **The TV** shows "now serving" and the next tokens, updated instantly, the wait to expect for
@@ -287,8 +287,9 @@ network. Nightly `pg_dump` files land in `BAARI_BACKUP_DIR` and should be copied
 <details>
 <summary><b>Telegram alerts</b></summary>
 
-Telegram alerts (optional): patients tap "Get alerts on Telegram" on their token page and are told when
-to come back and when it is their turn. Create a bot with @BotFather and set `BAARI_TELEGRAM_TOKEN`; no
+Telegram alerts (optional): patients tap "Get alerts on Telegram" on their token page, press Start once in
+Telegram (its rule: a bot may not write first), and are told when to come back and when it is their turn.
+On a computer, the page shows a QR code that opens the chat on the phone. Create a bot with @BotFather and set `BAARI_TELEGRAM_TOKEN`; no
 public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md)).
 
 </details>

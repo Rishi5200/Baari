@@ -7,7 +7,7 @@
   <h1>Add clinic</h1>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="post" th:action="@{/platform/clinics}">
+  <form method="post" class="card" th:action="@{/platform/clinics}">
     <label>Slug (used in links)
       <input type="text" name="slug" th:value="${form.slug()}" required maxlength="60"
              pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="sharma-clinic">
@@ -36,8 +36,10 @@
       </label>
     </fieldset>
 
-    <button type="submit">Create clinic</button>
-    <a th:href="@{/platform/clinics}">Cancel</a>
+    <div class="form-actions">
+      <button type="submit">Create clinic</button>
+      <a th:href="@{/platform/clinics}">Cancel</a>
+    </div>
   </form>
 </main>
 </body>

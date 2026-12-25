@@ -4,6 +4,7 @@ import com.baari.clinic.QrMode;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -24,13 +25,30 @@ class WebModelAdvice {
             Arrays.stream(StaffRole.values()).filter(StaffRole::belongsToClinic).toList();
 
     @ModelAttribute
-    void addCommonAttributes(Optional<StaffPrincipal> caller, Model model) {
+    void addCommonAttributes(Optional<StaffPrincipal> caller, HttpServletRequest request, Model model) {
         caller.ifPresent(c -> {
             model.addAttribute("caller", c);
             model.addAttribute("isClinicAdmin", c.role() == StaffRole.CLINIC_ADMIN);
         });
+        model.addAttribute("section", section(request.getServletPath()));
         model.addAttribute("clinicRoles", CLINIC_ROLES);
         model.addAttribute("queueModes", QueueMode.values());
         model.addAttribute("qrModes", QrMode.values());
+    }
+
+    /** Which entry of the navigation bar the page belongs to, or null for none (own password). */
+    static String section(String path) {
+        if (path.equals("/") || path.startsWith("/staff/queues")) {
+            return "today";
+        }
+        if (path.startsWith("/staff/analytics") || path.startsWith("/admin/accuracy")) {
+            return "reports";
+        }
+        for (String name : List.of("doctors", "queues", "staff", "settings")) {
+            if (path.startsWith("/admin/" + name)) {
+                return name;
+            }
+        }
+        return path.startsWith("/platform/clinics") ? "clinics" : null;
     }
 }

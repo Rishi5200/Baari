@@ -9,7 +9,7 @@
     Wait times can take up to a minute to follow a change.</p>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
-  <form method="post" th:action="@{/admin/settings}">
+  <form method="post" class="card" th:action="@{/admin/settings}">
     <label>Usual consultation length (minutes)
       <input type="number" name="defaultServiceMinutes" min="1" max="60" step="1"
              th:value="${form.defaultServiceMinutes()}" th:placeholder="${'Standard: ' + standard.defaultServiceMinutes()}">

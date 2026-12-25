@@ -4,9 +4,11 @@
 <body class="tv">
 <main id="board"
       th:attr="data-stream=@{/api/display/queues/{id}/stream(id=${queueId},key=${key})}">
-  <p class="conn" id="conn" hidden th:text="#{display.offline}">Reconnecting...</p>
-  <h1 id="queue-name" th:text="${board.queueName()}">General OPD</h1>
-  <p class="notice" id="notice"></p>
+  <div class="tv-head">
+    <h1 id="queue-name" th:text="${board.queueName()}">General OPD</h1>
+    <p class="notice" id="notice"></p>
+    <p class="conn" id="conn" hidden th:text="#{display.offline}">Reconnecting...</p>
+  </div>
 
   <section class="now">
     <h2 th:text="#{display.nowServing}">Now serving</h2>
@@ -18,18 +20,13 @@
     </ul>
   </section>
 
+  <div class="tv-side">
   <section class="next">
     <h2 th:text="#{display.next}">Next</h2>
     <ul id="next" class="next-list">
       <li th:each="c : ${board.next()}" th:text="${c}">A-013</li>
     </ul>
   </section>
-
-  <p class="waiting" id="doctor-start" th:hidden="${doctorStartsAt == null}"
-     th:text="${doctorStartsAt == null} ? '' : #{doctor.startsAt(${doctorStartsAt})}">The doctor starts at 9:30 am</p>
-  <p class="waiting"><span th:text="#{display.waiting}">Waiting</span>: <strong id="waiting" th:text="${board.waiting()}">4</strong></p>
-  <p class="waiting" id="wait-line" th:hidden="${typicalWait == null}"><span th:text="#{display.wait}">Wait if you join now</span>:
-    <strong id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</strong></p>
 
   <!--/* Rotating QR (PLAN §9.3, ADR 0017): the link changes every minute; display.js fetches the next
        one and swaps the QR image when the window changes. */-->
@@ -40,6 +37,15 @@
          th:src="@{/api/display/queues/{id}/join-qr.svg(id=${queueId},key=${key},w=${joinLink.window()})}">
     <p class="join-url" id="join-url" th:text="${joinBase + joinLink.path()}">https://example.com/j/clinic/queue?t=1&amp;sig=x</p>
   </section>
+  </div>
+
+  <div class="tv-foot">
+  <p class="waiting" id="doctor-start" th:hidden="${doctorStartsAt == null}"
+     th:text="${doctorStartsAt == null} ? '' : #{doctor.startsAt(${doctorStartsAt})}">The doctor starts at 9:30 am</p>
+  <p class="waiting"><span th:text="#{display.waiting}">Waiting</span>: <strong id="waiting" th:text="${board.waiting()}">4</strong></p>
+  <p class="waiting" id="wait-line" th:hidden="${typicalWait == null}"><span th:text="#{display.wait}">Wait if you join now</span>:
+    <strong id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</strong></p>
+  </div>
 </main>
 
 <script th:inline="javascript" th:nonce="${cspNonce}">
