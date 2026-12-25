@@ -291,7 +291,7 @@ body.patient main { max-width: 29rem; padding-top: 1rem; }
 
 .telegram { margin: 1rem 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .telegram h2 { margin: 0 0 .25rem; font-size: 1.05rem; }
-.telegram .button { width: 100%; }
+.telegram .button { width: 100%; margin-bottom: .75rem; }
 .telegram ol { margin: 0 0 1rem; padding-left: 1.3rem; }
 .telegram p:last-child { margin-bottom: 0; }
 .telegram-qr { display: none; }
