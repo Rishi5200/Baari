@@ -29,6 +29,12 @@ updates:
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
 
+  # Caddy, which we build ourselves for now (ADR 0030).
+  - package-ecosystem: docker
+    directory: /ops/caddy
+    schedule:
+      interval: weekly
+
   # Images in ops/docker-compose*.yml (postgres, redis, kafka, caddy, prometheus, grafana).
   - package-ecosystem: docker-compose
     directory: /ops

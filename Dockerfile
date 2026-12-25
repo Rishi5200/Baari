@@ -25,7 +25,12 @@ RUN ./mvnw -B -ntp -q package -DskipTests -Djacoco.skip=true \
     && java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 
 # ---- demo driver ------------------------------------------------------------------------------
-FROM eclipse-temurin:21-jre AS driver
+FROM eclipse-temurin:21-jre AS runtime
+# Security updates the base image doesn't have yet. Docker caches this layer: build a release with
+# --pull --no-cache to get the latest (ADR 0030).
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS driver
 RUN groupadd --system baari && useradd --system --gid baari --no-create-home baari
 WORKDIR /driver
 COPY --from=build /src/simulator.jar ./
@@ -34,7 +39,7 @@ USER baari
 ENTRYPOINT ["java", "-cp", "simulator.jar", "com.baari.simulator.SimulatorMain", "drive", "--config", "demo-clinic.json"]
 
 # ---- app (default) --------------------------------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM runtime
 RUN groupadd --system baari && useradd --system --gid baari --no-create-home baari
 WORKDIR /app
 COPY --from=build /src/extracted/dependencies/ ./

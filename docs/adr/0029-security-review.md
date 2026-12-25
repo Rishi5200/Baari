@@ -1,6 +1,6 @@
 # 0029. What the security review changed
 
-Date: 2026-12-25 · Status: Accepted
+Date: 2026-12-25 · Status: Accepted (two of the accepted risks and the images are followed up in 0030)
 
 ## Context
 The whole app was reviewed as an attacker would look at it: logins, roles, other clinics' data, patient

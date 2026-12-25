@@ -190,7 +190,9 @@ class QueueApiSecurityIT extends QueueApiTestSupport {
             publicPost(joinUrl(), second)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.type").value("https://baari.app/problems/already-in-queue"))
-                    .andExpect(jsonPath("$.detail").value("You already hold token A-001 in this queue."))
+                    .andExpect(jsonPath("$.detail").value(containsString("already has a token in this queue")))
+                    // whoever types somebody's number must not learn which token on the TV is theirs
+                    .andExpect(content().string(not(containsString("A-001"))))
                     .andExpect(content().string(not(containsString(code))));
         }
 

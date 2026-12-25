@@ -217,7 +217,8 @@ INSERT INTO token (...) VALUES (...);
 -- partial unique (queue_day_id, phone_hash) WHERE status IN ('WAITING','CALLED','IN_CONSULTATION','NO_SHOW')
 --                                                    → 409 already-in-queue. Do NOT return the other token's
 --                                                      publicCode (anyone knowing a phone number could hijack it);
---                                                      return its display code only, e.g. "You already hold A-012".
+--                                                      nor its display code to someone joining online (ADR 0030);
+--                                                      reception is told "already holds token A-012".
 
 -- 3) insert token_event + outbox row
 ```
@@ -571,7 +572,8 @@ one-hot encoded) and keep the same `MlEstimator` interface.
 ### 9.1 Authentication
 - Staff: Spring Security form login, BCrypt (strength 12), sessions in Redis (Spring Session),
   CSRF enabled (scripts send the token from a meta tag as a header), session fixation
-  protection, 12 h idle timeout (1 h before login), logout. Lock account for 15 min after 5 failed logins (Redis counter).
+  protection, 12 h idle timeout (1 h before login), logout. Lock login for 15 min after 5 failed
+  tries (Redis counter); browsers the user logged in with before are counted apart (ADR 0030).
 - Why sessions not JWT: server-rendered UI on one domain; sessions are simpler and revocable.
   ADR 0007. (JWT stays an option for a future mobile app.)
 - Disabling a user, changing their role or doctor, or resetting their password ends all their sessions.

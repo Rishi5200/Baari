@@ -200,7 +200,9 @@ public class TokenService {
         if (patient.phoneHash() != null) {
             tokens.findFirstByQueueDayIdAndPhoneHashAndStatusIn(day.getId(), patient.phoneHash(), TokenStatus.OPEN)
                     .ifPresent(other -> {
-                        throw new AlreadyInQueueException(displayCode(info, other));
+                        throw request.source() == TokenSource.QR
+                                ? AlreadyInQueueException.forPatient()
+                                : AlreadyInQueueException.forReception(displayCode(info, other));
                     });
         }
         // patients joining by QR: at most N tokens a day per phone in this queue, whatever happened

@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,6 +37,7 @@ import org.springframework.session.SessionRepository;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Staff login end to end through the real filter chain: form login, CSRF, Redis-backed sessions,
@@ -160,6 +162,109 @@ class StaffLoginIT extends AbstractIntegrationTest {
         }
 
         loginSucceeds(username, PASSWORD);
+    }
+
+    // --- known browsers (ADR 0030) ---
+
+    private void strangersLockTheUsername() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            loginFails(username, "wrong-password");
+        }
+        loginFails(username, PASSWORD);
+    }
+
+    private Cookie browserAfterLogin() throws Exception {
+        Cookie browser = mvc.perform(formLogin().user(username).password(PASSWORD))
+                .andExpect(authenticated().withUsername(username))
+                .andReturn()
+                .getResponse()
+                .getCookie("baari_browser");
+        assertThat(browser).as("cookie naming the browser").isNotNull();
+        assertThat(browser.isHttpOnly()).isTrue();
+        return browser;
+    }
+
+    private ResultActions loginFrom(Cookie browser, String user, String password) throws Exception {
+        return mvc.perform(post("/login")
+                .with(csrf())
+                .cookie(browser)
+                .param("username", user)
+                .param("password", password));
+    }
+
+    @Test
+    void strangersCannotLockTheBrowserTheUserLoggedInWithBefore() throws Exception {
+        Cookie frontDesk = browserAfterLogin();
+
+        strangersLockTheUsername();
+
+        loginFrom(frontDesk, username, PASSWORD).andExpect(authenticated().withUsername(username));
+        loginFails(username, PASSWORD); // that login didn't open the door for the strangers again
+    }
+
+    @Test
+    void aKnownBrowserHasOnlyFiveTriesOfItsOwn() throws Exception {
+        Cookie stolen = browserAfterLogin();
+        for (int i = 0; i < 5; i++) {
+            loginFrom(stolen, username, "wrong-password").andExpect(redirectedUrl("/login?error"));
+        }
+
+        loginFrom(stolen, username, PASSWORD).andExpect(redirectedUrl("/login?error"));
+        loginSucceeds(username, PASSWORD); // other places are counted apart
+
+        CLOCK.advance(Duration.ofMinutes(15));
+        loginFrom(stolen, username, PASSWORD).andExpect(authenticated().withUsername(username));
+    }
+
+    @Test
+    void aBrowserIsKnownOnlyForThePeopleWhoLoggedInWithIt() throws Exception {
+        String receptionist = "rec-" + UUID.randomUUID().toString().substring(0, 8);
+        createReceptionist(receptionist);
+        login(receptionist, PASSWORD);
+        Cookie receptionistsBrowser = mvc.perform(formLogin().user(receptionist).password(PASSWORD))
+                .andReturn()
+                .getResponse()
+                .getCookie("baari_browser");
+        strangersLockTheUsername();
+
+        loginFrom(receptionistsBrowser, username, PASSWORD).andExpect(redirectedUrl("/login?error"));
+        loginFrom(new Cookie("baari_browser", "x".repeat(43)), username, PASSWORD)
+                .andExpect(redirectedUrl("/login?error"));
+        loginFrom(new Cookie("baari_browser", "made up"), username, PASSWORD).andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void peopleWhoShareTheFrontDeskComputerAreBothKnownThere() throws Exception {
+        String receptionist = "rec-" + UUID.randomUUID().toString().substring(0, 8);
+        createReceptionist(receptionist);
+        Cookie shared = browserAfterLogin();
+        loginFrom(shared, receptionist, PASSWORD)
+                .andExpect(authenticated().withUsername(receptionist))
+                .andExpect(cookie().value("baari_browser", shared.getValue()));
+
+        strangersLockTheUsername();
+
+        loginFrom(shared, username, PASSWORD).andExpect(authenticated().withUsername(username));
+    }
+
+    @Test
+    void aBrowserIsForgottenAfterNinetyDaysAndAfterAPasswordReset() throws Exception {
+        Cookie old = browserAfterLogin();
+        CLOCK.advance(Duration.ofDays(90));
+        strangersLockTheUsername();
+        loginFrom(old, username, PASSWORD).andExpect(redirectedUrl("/login?error"));
+
+        String receptionist = "rec-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = createReceptionist(receptionist);
+        Cookie leaver = mvc.perform(formLogin().user(receptionist).password(PASSWORD))
+                .andReturn()
+                .getResponse()
+                .getCookie("baari_browser");
+        staffAdmin.resetPassword(admin, id, "brand-new-pass");
+        for (int i = 0; i < 5; i++) {
+            loginFails(receptionist, "wrong-password");
+        }
+        loginFrom(leaver, receptionist, "brand-new-pass").andExpect(redirectedUrl("/login?error"));
     }
 
     @Test

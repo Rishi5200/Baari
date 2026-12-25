@@ -29,7 +29,7 @@ public abstract class AbstractIntegrationTest {
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7").withExposedPorts(6379);
 
     @ServiceConnection
-    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.3.1");
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.3.2");
 
     static {
         Startables.deepStart(POSTGRES, REDIS, KAFKA).join();

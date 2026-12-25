@@ -14,9 +14,11 @@ import org.springframework.stereotype.Component;
 class LoginAttemptListener {
 
     private final LoginAttempts loginAttempts;
+    private final KnownBrowsers knownBrowsers;
 
-    LoginAttemptListener(LoginAttempts loginAttempts) {
+    LoginAttemptListener(LoginAttempts loginAttempts, KnownBrowsers knownBrowsers) {
         this.loginAttempts = loginAttempts;
+        this.knownBrowsers = knownBrowsers;
     }
 
     @EventListener
@@ -27,7 +29,9 @@ class LoginAttemptListener {
 
     @EventListener
     void onSuccess(AuthenticationSuccessEvent event) {
-        loginAttempts.recordSuccess(
-                StaffUserDetailsService.normalise(event.getAuthentication().getName()));
+        String username =
+                StaffUserDetailsService.normalise(event.getAuthentication().getName());
+        loginAttempts.recordSuccess(username);
+        knownBrowsers.rememberCurrent(username);
     }
 }

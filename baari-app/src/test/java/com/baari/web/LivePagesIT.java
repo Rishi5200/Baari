@@ -304,7 +304,8 @@ class LivePagesIT extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("कृपया सही 10 अंकों का मोबाइल नंबर लिखें")))
                 .andExpect(content().string(not(containsString("Enter a valid"))));
         mvc.perform(joinRequest("Asha", "9876543210", UUID.randomUUID()).param("lang", "hi"))
-                .andExpect(content().string(containsString("आपके पास पहले से टोकन A-001 है")));
+                .andExpect(content().string(containsString("इस फ़ोन नंबर का इस कतार में पहले से एक टोकन है")))
+                .andExpect(content().string(not(containsString("A-001"))));
         mvc.perform(get("/t/doesnotexist0000000000").param("lang", "hi"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(containsString("यह पेज या टोकन नहीं मिला")));
@@ -318,7 +319,9 @@ class LivePagesIT extends AbstractIntegrationTest {
         mvc.perform(joinRequest("Asha again", "98765 43210", UUID.randomUUID()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("alert error")))
-                .andExpect(content().string(containsString("A-001")));
+                .andExpect(content().string(containsString("already has a token in this queue")))
+                // the number may be somebody else's: don't say which token it holds (ADR 0030)
+                .andExpect(content().string(not(containsString("A-001"))));
     }
 
     @Test

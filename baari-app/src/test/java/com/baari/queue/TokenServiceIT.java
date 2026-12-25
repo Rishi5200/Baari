@@ -281,16 +281,16 @@ class TokenServiceIT extends AbstractIntegrationTest {
 
             assertThatThrownBy(() -> tokens.join(queueId, join("Asha again", "+91 98765-43210")))
                     .isInstanceOf(AlreadyInQueueException.class)
-                    .hasMessageContaining("A-001")
-                    .hasMessageNotContaining(first.publicCode())
-                    .extracting(e -> ((AlreadyInQueueException) e).displayCode())
-                    .isEqualTo("A-001");
-            // Reception can't add a second one for the same phone either.
+                    .hasMessageNotContaining("A-001")
+                    .hasMessageNotContaining(first.publicCode());
+            // Reception can't add a second one for the same phone either, but is told which token it is.
             assertThatThrownBy(() -> tokens.issueWalkIn(
                             receptionist,
                             queueId,
                             new WalkInRequest("Asha", "09876543210", VisitType.NEW, Priority.NORMAL, null)))
-                    .isInstanceOf(AlreadyInQueueException.class);
+                    .isInstanceOf(AlreadyInQueueException.class)
+                    .hasMessageContaining("A-001")
+                    .hasMessageNotContaining(first.publicCode());
             assertThat(numbers(dayId())).containsExactly(1);
         }
 

@@ -33,3 +33,4 @@ Why Baari is built the way it is, one decision per file. A changed decision gets
 | [0027](0027-front-desk-setup-and-doctor-profiles.md) | The front desk keeps doctors and queues up to date, and patients see who treats what |
 | [0028](0028-dark-mode-and-slow-phones.md) | Dark mode, small motion, and pages for slow phones and networks |
 | [0029](0029-security-review.md) | What the security review changed |
+| [0030](0030-locks-phone-numbers-and-images.md) | Strangers can't lock staff out, a phone number says less, images are patched |

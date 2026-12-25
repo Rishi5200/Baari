@@ -306,7 +306,7 @@ Grafana runs at http://localhost:3000 with the provisioned "Baari overview" dash
 To deploy on one VM with a domain:
 1. Copy [`ops/prod.env.example`](ops/prod.env.example) to `ops/.env` and fill in the domain, the
    database password, the encryption keys and your platform admin login.
-2. Run `docker compose -f ops/docker-compose.prod.yml --env-file ops/.env up -d --build`.
+2. Run `docker compose -f ops/docker-compose.prod.yml --env-file ops/.env up -d --build`. For an update, run `build --pull --no-cache` first to get the latest security fixes.
 3. Log in at `/login` as the platform admin (created on the first start), add the clinic and its
    first admin under **Clinics**; the clinic admin then adds doctors, queues and staff. The platform
    admin can change their password later under **Change password**.
@@ -353,8 +353,10 @@ public address is needed ([ADR 0022](docs/adr/0022-telegram-by-long-polling.md))
 - Logs never contain patient data.
 - Every staff request is checked twice: the role at the address, and the clinic and doctor in the service.
   Another clinic's data answers "not found".
-- The app was reviewed and attacked on a local copy. [What that found](docs/adr/0029-security-review.md),
-  what was fixed and what is knowingly accepted is written down.
+- Five wrong passwords lock a login for 15 minutes, but strangers can't lock the front desk's own computer.
+- The app was reviewed and attacked on a local copy, and the container images were checked for known holes.
+  What was found, fixed and knowingly accepted is written down
+  ([0029](docs/adr/0029-security-review.md), [0030](docs/adr/0030-locks-phone-numbers-and-images.md)).
 
 </details>
 

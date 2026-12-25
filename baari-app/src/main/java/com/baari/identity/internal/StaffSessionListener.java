@@ -28,10 +28,15 @@ class StaffSessionListener {
     private static final Logger log = LoggerFactory.getLogger(StaffSessionListener.class);
 
     private final LoginAttempts loginAttempts;
+    private final KnownBrowsers knownBrowsers;
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
-    StaffSessionListener(LoginAttempts loginAttempts, FindByIndexNameSessionRepository<? extends Session> sessions) {
+    StaffSessionListener(
+            LoginAttempts loginAttempts,
+            KnownBrowsers knownBrowsers,
+            FindByIndexNameSessionRepository<? extends Session> sessions) {
         this.loginAttempts = loginAttempts;
+        this.knownBrowsers = knownBrowsers;
         this.sessions = sessions;
     }
 
@@ -60,6 +65,7 @@ class StaffSessionListener {
     void onPasswordChanged(StaffPasswordChanged event) {
         String username = StaffUserDetailsService.normalise(event.username());
         loginAttempts.recordSuccess(username);
+        knownBrowsers.forgetAllButCurrent(username);
         int ended = endSessions(username, currentSessionId());
         log.info("Password changed for {}; ended {} other session(s)", username, ended);
     }
@@ -71,6 +77,7 @@ class StaffSessionListener {
     @TransactionalEventListener
     void onAccessChanged(StaffAccessChanged event) {
         String username = StaffUserDetailsService.normalise(event.username());
+        knownBrowsers.forgetAllButCurrent(username);
         int ended = endSessions(username, currentSessionId());
         log.info("Access of {} changed; ended {} session(s)", username, ended);
     }
