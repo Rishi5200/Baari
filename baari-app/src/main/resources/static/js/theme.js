@@ -15,7 +15,6 @@
     root.setAttribute('data-theme', theme);
     document.querySelectorAll('.theme').forEach(function (button) {
       button.hidden = false; // hidden in the HTML: without a script it could do nothing
-      button.setAttribute('aria-pressed', theme === 'dark');
     });
   }
 

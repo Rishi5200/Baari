@@ -12,7 +12,9 @@
   --card: #fff;
   --brand: #0b6e4f;
   --brand-dark: #07503a;  /* hover, and text on a tint */
-  --on-brand: #fff;
+  --fill: #0b6e4f;        /* main buttons, always with white text */
+  --fill-hover: #07503a;
+  --second: #0b6e4f;      /* text of the other buttons */
   --tint: #e6f3ed;
   --warn: #8a4b08;
   --warn-tint: #fdf0da;
@@ -41,31 +43,34 @@
 /* theme.js sets data-theme before the first paint: the person's choice, or else the device's */
 [data-theme=dark] {
   color-scheme: dark;
-  --ink: #e7eeea;
-  --muted: #a3b3ab;
-  --line: #2a3832;
-  --page: #0d1512;
-  --card: #15201b;
+  /* neutral greys; green is only for what can be pressed and what matters most */
+  --ink: #ececee;
+  --muted: #a9acb2;
+  --line: #303236;
+  --page: #121314;
+  --card: #1c1d20;
   --brand: #5fcba4;
   --brand-dark: #8fdfc1;
-  --on-brand: #05251a;
-  --tint: #17372b;
+  --fill: #14805c;
+  --fill-hover: #0f6c4d;
+  --second: #ececee;
+  --tint: #2a2c30;
   --warn: #f3c274;
   --warn-tint: #38290f;
   --bad: #ff9f96;
   --bad-tint: #42201d;
   --bad-edge: #6b3430;
-  --chip: #24322c;
-  --chip-ink: #c3d0ca;
-  --field: #0f1814;
-  --field-edge: #64756d;
-  --edge: #3f5a4f;
-  --faint: #8d9c95;
+  --chip: #2d2f33;
+  --chip-ink: #cdcfd3;
+  --field: #151618;
+  --field-edge: #6c7077;
+  --edge: #4a4d53;
+  --faint: #94979d;
   --focus: #8fdfc1;
   --ring: #245c48;
   --dot: #5fcba4;
-  --head-row: #1a2721;
-  --heat-0: #1c2823; --heat-1: #1b4537; --heat-2: #21614c; --heat-3: #26735b; --heat-4: #5fc09d; --heat-5: #a9e6d0;
+  --head-row: #232428;
+  --heat-0: #27292c; --heat-1: #1b4537; --heat-2: #21614c; --heat-3: #26735b; --heat-4: #5fc09d; --heat-5: #a9e6d0;
   --heat-ink-high: #05251a;
   --shadow: none;
   --shadow-menu: 0 10px 34px rgba(0, 0, 0, .6);
@@ -132,7 +137,7 @@ kbd {
 .who > summary:hover { background: var(--page); }
 .avatar {
   display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
-  background: var(--brand); color: var(--on-brand); font-weight: 700; text-transform: uppercase;
+  background: var(--fill); color: #fff; font-weight: 700; text-transform: uppercase;
 }
 .who-name { line-height: 1.2; font-weight: 600; }
 .who-name small { display: block; font-weight: 400; color: var(--muted); }
@@ -146,7 +151,6 @@ kbd {
 @media (max-width: 48rem) {
   .topbar-in { padding-top: .5rem; }
   .topbar nav { order: 3; flex-basis: 100%; overflow-x: auto; padding: .25rem 0 .5rem; scrollbar-width: none; }
-  .topbar .who { margin-left: auto; }
   main { padding-top: 1.25rem; }
 }
 
@@ -161,13 +165,13 @@ kbd {
 button, a.button {
   display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
   min-height: 2.75rem; padding: .55rem 1.15rem; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1.2;
-  color: var(--on-brand); background: var(--brand); border: 1px solid var(--brand); border-radius: var(--radius-small);
+  color: #fff; background: var(--fill); border: 1px solid var(--fill); border-radius: var(--radius-small);
   text-decoration: none; cursor: pointer;
 }
-button:hover, a.button:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+button:hover, a.button:hover { background: var(--fill-hover); border-color: var(--fill-hover); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.big { width: 100%; min-height: 3.5rem; font-size: 1.15rem; }
-button.secondary, a.button.secondary { background: var(--card); color: var(--brand); border-color: var(--edge); }
+button.secondary, a.button.secondary { background: var(--card); color: var(--second); border-color: var(--edge); }
 button.secondary:hover, a.button.secondary:hover { background: var(--tint); }
 button.danger { background: var(--card); color: var(--bad); border-color: var(--bad-edge); }
 button.danger:hover { background: var(--bad-tint); }
@@ -195,15 +199,21 @@ td > div.badge { width: fit-content; }
 .langs a { width: auto; padding: .3rem .75rem; border-radius: 99px; color: var(--muted); text-decoration: none; font-size: .9rem; font-weight: 600; }
 .langs a.on { background: var(--tint); color: var(--brand-dark); }
 
-/* the dark mode switch: a line in the staff menu, only the half-filled circle on patient pages */
-.theme-icon {
-  flex: none; width: 1.15rem; height: 1.15rem; border: 2px solid currentcolor; border-radius: 50%;
-  background: linear-gradient(90deg, currentcolor 50%, transparent 50%);
+/* the dark mode switch says what a press gives: a moon, or in the dark a sun. The words are visible
+   where there is room, and always there for screen readers. */
+button.theme { flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--muted); }
+button.theme:hover { background: none; color: var(--ink); }
+.theme svg { flex: none; width: 1.35rem; height: 1.35rem; }
+.theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.theme .to-light, [data-theme=dark] .theme .to-dark { display: none; }
+[data-theme=dark] .theme .to-light { display: inline; }
+.langs .theme { margin: -.4rem auto -.4rem 0; }
+.topbar .theme { margin-left: auto; }
+@media (min-width: 64rem) {
+  .topbar .theme { width: auto; min-height: 2.4rem; padding: .3rem .8rem; border: 1px solid var(--edge); font-size: .9rem; }
+  .topbar .theme span { position: static; width: auto; height: auto; clip: auto; }
 }
-.menu-panel .theme { display: flex; justify-content: flex-start; }
-.langs .theme { width: 2.75rem; min-height: 2.75rem; margin: -.4rem auto -.4rem 0; padding: 0; border: 0; background: none; color: var(--muted); }
-.langs .theme:hover { color: var(--ink); }
-.langs .theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.plain .theme { position: absolute; top: .75rem; right: .75rem; width: 2.75rem; }
 
 /* ---------- forms and tables ---------- */
 
@@ -278,7 +288,7 @@ body.plain button { width: 100%; }
 .manage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .manage a { color: var(--ink); text-decoration: none; }
 .manage a:hover { border-color: var(--brand); }
-.manage strong { display: block; color: var(--brand); }
+.manage strong { display: block; color: var(--second); }
 .manage span { color: var(--muted); font-size: .925rem; }
 
 /* ---------- queue console ---------- */
@@ -320,7 +330,7 @@ li.none { color: var(--muted); }
 .now-lists li.token .actions { flex-basis: 100%; margin: .25rem 0 0; }
 .now-lists li.token .actions > button:first-child { flex: 1; }
 
-.more > summary { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--edge); background: var(--card); color: var(--brand); font-weight: 700; }
+.more > summary { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--edge); background: var(--card); color: var(--second); font-weight: 700; }
 .more > summary:hover { background: var(--tint); }
 .more .menu-panel label { margin: 0; padding: .4rem .7rem .7rem; font-size: .9rem; }
 .more .menu-panel button { justify-content: flex-start; color: var(--bad); }
@@ -542,7 +552,7 @@ form[data-sent] button[type=submit]::after {
 @supports not (aspect-ratio: 1) {
   .topbar nav > *, .langs > *, .toolbar > *, .title-line > *, .callbar > *, .page-head > *, .form-actions > *,
   li.token > *, li.token .actions > *, .now-serving > *, .queue-card header > * { margin: .2rem .3rem; }
-  .avatar, .theme-icon, .when > *, .pill::before, .brand img { margin-right: .5rem; }
+  .avatar, .theme svg, .when > *, .pill::before, .brand img { margin-right: .5rem; }
   button > * { margin: 0 .25rem; }
   .who-row { margin-bottom: .8rem; }
   .chips > * { margin: 0 .4rem .4rem 0; }

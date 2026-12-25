@@ -23,9 +23,11 @@ the pages were a white lamp.
    every 30 s.
 5. **Every request has a time limit of 15 s**, and pages show at once that a press counted: a turning circle
    on form buttons, a thin line at the top of the console.
-6. **Dark mode follows the device** until somebody presses the switch; the choice is kept in the browser's
+6. **Dark mode follows the device** until somebody presses the switch, which is in the top bar of the
+   staff pages, in plain sight; the choice is kept in the browser's
    `localStorage`. A few inline lines in `<head>` (with the response's nonce) apply it before the first
-   paint. Colours are tokens, and the dark ones were chosen for the dark background, each text at 4.5:1 or
+   paint. Colours are tokens, and the dark ones are neutral greys (green only marks what
+   can be pressed or is good news), chosen for the dark background, each text at 4.5:1 or
    better. The TV, the poster and the paper slip look the same in both.
 7. **Motion is short and only moves or fades things**, which old phones draw without effort: a changed
    value, a new row, the "your turn" screen. `prefers-reduced-motion` switches it off.

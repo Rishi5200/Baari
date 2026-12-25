@@ -3,6 +3,7 @@ package com.baari.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +66,13 @@ class StaticFilesIT extends AbstractIntegrationTest {
                 .orElseThrow();
         assertThat(response.getHeader(policy)).contains("'nonce-" + nonce.group(1) + "'");
         assertThat(response.getContentAsString()).contains("baari-theme");
+    }
+
+    @Test
+    void theLoginPageHasTheDarkModeSwitch() throws Exception {
+        mvc.perform(get("/login"))
+                .andExpect(content().string(containsString("class=\"theme\"")))
+                .andExpect(content().string(containsString("Light mode")));
     }
 
     private List<String> filesOf(String page) throws Exception {

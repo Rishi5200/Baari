@@ -3,6 +3,7 @@
 <head th:replace="~{layout :: head('Staff login')}"></head>
 <body class="plain">
 <main>
+  <button th:replace="~{layout :: themeButton}"></button>
   <a th:replace="~{layout :: brand}"></a>
   <div class="card">
   <h1>Staff login</h1>
@@ -13,6 +14,7 @@
     Login failed. Check your username and password.
     After 5 failed attempts, login is blocked for 15 minutes.
   </p>
+  <p class="alert" th:if="${param.again}" th:text="#{login.again}">Please log in again.</p>
   <p class="alert" th:if="${param.logout}">You have been logged out.</p>
 
   <!--/* th:action adds the CSRF token as a hidden field. */-->

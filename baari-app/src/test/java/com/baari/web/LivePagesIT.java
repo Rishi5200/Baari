@@ -537,6 +537,15 @@ class LivePagesIT extends AbstractIntegrationTest {
 
     @Test
     void consoleListShowsAllQueuesToReceptionButOnlyOwnToDoctors() throws Exception {
+        // the dark mode switch is in plain sight, not inside the menu under the name
+        String home = mvc.perform(get("/staff/queues").with(as(receptionist)))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(home.indexOf("class=\"theme\""))
+                .isPositive()
+                .isLessThan(home.indexOf("<details class=\"menu who\""));
+
         mvc.perform(get("/staff/queues").with(as(receptionist)))
                 .andExpect(content().string(containsString("General OPD")))
                 .andExpect(content().string(containsString("Idle")));
