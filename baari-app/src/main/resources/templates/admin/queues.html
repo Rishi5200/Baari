@@ -6,18 +6,19 @@
 <main>
   <div class="page-head">
     <h1>Queue setup</h1>
-    <a th:if="${isClinicAdmin}" class="button" th:href="@{/admin/queues/new}">Add queue</a>
+    <a th:if="${canSetUp}" class="button" th:href="@{/admin/queues/new}">Add queue</a>
   </div>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
   <p th:if="${#lists.isEmpty(queues)}" class="card empty">No queues yet.</p>
-  <div class="card table-card" th:unless="${#lists.isEmpty(queues)}">
+  <div class="card table-card stack" th:unless="${#lists.isEmpty(queues)}">
   <table>
-    <thead><tr><th>Name</th><th>Doctors</th><th>Served by</th><th>QR code</th><th>Tokens</th><th>Link name</th>
-      <th th:if="${isClinicAdmin}"></th></tr></thead>
+    <thead><tr><th>Name</th><th>Doctors</th><th>Served by</th><th>QR code</th><th>Tokens</th>
+      <th th:if="${canSetUp}"></th></tr></thead>
     <tbody>
-    <tr th:each="q : ${queues}">
-      <td th:text="${q.name()}">General OPD</td>
+    <tr th:each="q : ${queues}" th:classappend="${q.active()} ? '' : 'inactive'">
+      <td><strong th:text="${q.name()}">General OPD</strong> <span class="badge" th:unless="${q.active()}">Off</span>
+        <div class="muted small" th:text="${q.slug()}">general</div></td>
       <td>
         <span th:each="id, it : ${q.doctorIds()}"
               th:text="${doctorNames.get(id)} + (${it.last} ? '' : ', ')">Dr. Name</span>
@@ -26,15 +27,23 @@
       <td th:text="#{'mode.' + ${q.mode()}}">Shared by doctors</td>
       <td th:text="#{'qr.' + ${q.qrMode()}}">Printed poster</td>
       <td class="nowrap" th:text="${q.displayCodePrefix()} + '-001'">A-001</td>
-      <td><code th:text="${q.slug()}">general</code></td>
-      <td th:if="${isClinicAdmin}" class="actions">
+      <td th:if="${canSetUp}" class="actions">
         <a th:href="@{/admin/queues/{id}/edit(id=${q.id()})}">Edit</a>
         <a th:href="@{/admin/queues/{id}/poster(id=${q.id()})}" target="_blank">Poster</a>
+        <form method="post" th:action="@{/admin/queues/{id}/display-key(id=${q.id()})}" class="inline"
+              data-confirm="Make a new TV link? The TV that shows this queue now will stop until you open the new link on it.">
+          <button type="submit" class="link">New TV link</button>
+        </form>
+        <form method="post" th:action="@{/admin/queues/{id}/active(id=${q.id()})}" class="inline">
+          <input type="hidden" name="active" th:value="${!q.active()}">
+          <button type="submit" class="link" th:text="${q.active()} ? 'Turn off' : 'Turn on'">Turn off</button>
+        </form>
       </td>
     </tr>
     </tbody>
   </table>
   </div>
 </main>
+<script th:src="@{/js/confirm.js}" defer></script>
 </body>
 </html>

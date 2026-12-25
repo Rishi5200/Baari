@@ -5,9 +5,27 @@
 <header th:replace="~{layout :: topbar}"></header>
 <main class="narrow">
   <h1>Clinic settings</h1>
-  <p>These apply to every queue of your clinic. Leave a field empty to use the standard value.
-    Wait times can take up to a minute to follow a change.</p>
   <th:block th:replace="~{layout :: flash}"></th:block>
+
+  <form method="post" class="card" th:action="@{/admin/settings/details}">
+    <h2>What patients see</h2>
+    <label>Clinic name
+      <input type="text" name="name" th:value="${details.name()}" required maxlength="120">
+      <small th:replace="~{layout :: fieldError('name')}"></small>
+    </label>
+    <label>Address
+      <input type="text" name="address" th:value="${details.address()}" maxlength="200">
+      <small th:replace="~{layout :: fieldError('address')}"></small>
+    </label>
+    <label>Phone number of the front desk
+      <input type="tel" name="phone" th:value="${details.phone()}" maxlength="20">
+      <small th:replace="~{layout :: fieldError('phone')}"></small>
+    </label>
+    <button type="submit">Save</button>
+  </form>
+
+  <h2>Rules for every queue</h2>
+  <p class="muted">Leave a field empty to use the standard value. Wait times can take up to a minute to follow a change.</p>
 
   <form method="post" class="card" th:action="@{/admin/settings}">
     <label>Usual consultation length (minutes)

@@ -463,7 +463,7 @@ class LivePagesIT extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("Not opened today")))
                 .andExpect(content().string(containsString("Start this queue")))
                 .andExpect(content().string(containsString("href=\"/staff/queues/" + queueId + "\"")))
-                .andExpect(content().string(not(containsString("Manage the clinic"))));
+                .andExpect(content().string(not(containsString("/admin/staff"))));
 
         days.open(receptionist, queueId);
         joinRedirect("First", null, UUID.randomUUID());
@@ -595,12 +595,14 @@ class LivePagesIT extends AbstractIntegrationTest {
     // --- poster ---
 
     @Test
-    void posterShowsTheJoinLinkToTheClinicAdminOnly() throws Exception {
-        mvc.perform(get("/admin/queues/" + queueId + "/poster").with(as(admin)))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/j/" + clinic.slug() + "/" + queueSlug)))
-                .andExpect(content().string(containsString("Sharma Clinic")));
-        mvc.perform(get("/admin/queues/" + queueId + "/poster").with(as(receptionist)))
+    void posterShowsTheJoinLinkToTheFrontDeskOnly() throws Exception {
+        for (StaffPrincipal frontDesk : List.of(admin, receptionist)) {
+            mvc.perform(get("/admin/queues/" + queueId + "/poster").with(as(frontDesk)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("/j/" + clinic.slug() + "/" + queueSlug)))
+                    .andExpect(content().string(containsString("Sharma Clinic")));
+        }
+        mvc.perform(get("/admin/queues/" + queueId + "/poster").with(as(doctor)))
                 .andExpect(status().isForbidden());
     }
 

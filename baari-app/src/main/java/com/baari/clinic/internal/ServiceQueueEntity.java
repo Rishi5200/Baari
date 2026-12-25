@@ -52,6 +52,9 @@ public class ServiceQueueEntity extends AssignedIdEntity {
     @Column(name = "qr_secret", nullable = false)
     private byte[] qrSecret;
 
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
     // Doctor ids only, not DoctorEntity references: the join table is the whole relationship, and
     // the database foreign key still guarantees each id is a real doctor. A queue has a handful of
     // doctors at most, so loading them eagerly is cheap and keeps toView() usable after the
@@ -116,7 +119,16 @@ public class ServiceQueueEntity extends AssignedIdEntity {
         this.doctorIds.addAll(doctorIds);
     }
 
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    /** The old key stops working at once. */
+    public void replaceDisplayKey(String displayKeyHash) {
+        this.displayKeyHash = Objects.requireNonNull(displayKeyHash, "displayKeyHash");
+    }
+
     public ServiceQueueView toView() {
-        return new ServiceQueueView(getId(), clinicId, slug, name, mode, qrMode, displayCodePrefix, doctorIds);
+        return new ServiceQueueView(getId(), clinicId, slug, name, mode, qrMode, displayCodePrefix, doctorIds, active);
     }
 }

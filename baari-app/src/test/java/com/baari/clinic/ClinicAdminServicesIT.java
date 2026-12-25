@@ -12,6 +12,10 @@ import com.baari.common.InvalidRequestException;
 import com.baari.common.NotFoundException;
 import com.baari.common.Secrets;
 import jakarta.validation.ConstraintViolationException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +43,9 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
 
     @Autowired
     QueueAdminService queueAdmin;
+
+    @Autowired
+    QueueDirectory directory;
 
     @Autowired
     StaffAdminService staffAdmin;
@@ -138,9 +145,24 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
     class RoleRules {
 
         @Test
-        void receptionistAndDoctorCannotManageDoctors() {
+        void theFrontDeskManagesDoctorsAndQueues() {
+            var added = doctorAdmin.create(receptionistA, new DoctorDetails("Dr. New", null));
+            doctorAdmin.update(receptionistA, added.id(), new DoctorDetails("Dr. Newer", "Room 9"));
+            doctorAdmin.setActive(receptionistA, added.id(), false);
+            var queue = queueAdmin
+                    .create(receptionistA, "evening", pool(Set.of(doctorA.id())))
+                    .queue();
+            queueAdmin.update(receptionistA, queue.id(), pool(Set.of()));
+
+            assertThat(doctorAdmin.get(adminA, added.id()).name()).isEqualTo("Dr. Newer");
+            assertThat(doctorAdmin.get(adminA, added.id()).active()).isFalse();
+            assertThat(queueAdmin.get(adminA, queue.id()).doctorIds()).isEmpty();
+        }
+
+        @Test
+        void doctorsAndThePlatformAdminCannotManageDoctors() {
             var details = new DoctorDetails("Dr. New", null);
-            for (StaffPrincipal p : new StaffPrincipal[] {receptionistA, doctorUserA, PLATFORM}) {
+            for (StaffPrincipal p : new StaffPrincipal[] {doctorUserA, PLATFORM}) {
                 assertThatThrownBy(() -> doctorAdmin.create(p, details)).isInstanceOf(ForbiddenException.class);
                 assertThatThrownBy(() -> doctorAdmin.update(p, doctorA.id(), details))
                         .isInstanceOf(ForbiddenException.class);
@@ -159,11 +181,32 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
         }
 
         @Test
-        void receptionistAndDoctorCannotManageQueues() {
-            for (StaffPrincipal p : new StaffPrincipal[] {receptionistA, doctorUserA}) {
+        void doctorsAndThePlatformAdminCannotManageQueues() {
+            UUID queueA =
+                    queueAdmin.create(adminA, "general", pool(Set.of())).queue().id();
+            for (StaffPrincipal p : new StaffPrincipal[] {doctorUserA, PLATFORM}) {
                 assertThatThrownBy(() -> queueAdmin.create(p, unique("q"), pool(Set.of())))
                         .isInstanceOf(ForbiddenException.class);
+                assertThatThrownBy(() -> queueAdmin.update(p, queueA, pool(Set.of())))
+                        .isInstanceOf(ForbiddenException.class);
+                assertThatThrownBy(() -> queueAdmin.setActive(p, queueA, false)).isInstanceOf(ForbiddenException.class);
+                assertThatThrownBy(() -> queueAdmin.renewDisplayKey(p, queueA)).isInstanceOf(ForbiddenException.class);
             }
+        }
+
+        @Test
+        void onlyTheClinicAdminChangesTheClinicsDetails() {
+            var details = new ClinicDetails("New name", " Sector 22 ", "");
+            for (StaffPrincipal p : new StaffPrincipal[] {receptionistA, doctorUserA, PLATFORM}) {
+                assertThatThrownBy(() -> clinicAdmin.updateMyClinic(p, details)).isInstanceOf(ForbiddenException.class);
+            }
+
+            clinicAdmin.updateMyClinic(adminA, details);
+
+            assertThat(clinicAdmin.myClinic(adminA))
+                    .extracting(ClinicView::name, ClinicView::address, ClinicView::phone)
+                    .containsExactly("New name", "Sector 22", null);
+            assertThat(clinicAdmin.myClinic(adminB).name()).isEqualTo("Clinic");
         }
 
         @Test
@@ -175,6 +218,39 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
                 assertThat(queueAdmin.list(p))
                         .extracting(ServiceQueueView::slug)
                         .containsExactly("general");
+            }
+        }
+    }
+
+    @Nested
+    class Profiles {
+
+        @Test
+        void profileHoursAndDaysOffAreStoredAndCanBeClearedAgain() {
+            var hours = new WorkingHours(
+                    List.of(new WorkingHours.Session(DayOfWeek.MONDAY, LocalTime.of(9, 30), LocalTime.of(13, 30))));
+            var profile = new DoctorProfile("Child specialist", "DCH", List.of("Fever", "Vaccination"), "Kind.", 500);
+            var off = new DaysOff(LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 28));
+
+            doctorAdmin.update(adminA, doctorA.id(), new DoctorDetails("Dr. Gill", null, hours, profile, off));
+            DoctorView saved = doctorAdmin.get(adminA, doctorA.id());
+            assertThat(saved.profile()).isEqualTo(profile);
+            assertThat(saved.hours()).isEqualTo(hours);
+            assertThat(saved.daysOff()).isEqualTo(off);
+
+            doctorAdmin.update(adminA, doctorA.id(), new DoctorDetails("Dr. Gill", null));
+            assertThat(doctorAdmin.get(adminA, doctorA.id()).profile()).isEqualTo(DoctorProfile.NONE);
+            assertThat(doctorAdmin.get(adminA, doctorA.id()).daysOff()).isNull();
+        }
+
+        @Test
+        void aProfileOutsideTheLimitsIsRefused() {
+            var free = new DoctorProfile(null, null, List.of(), null, -1);
+            var essay = new DoctorProfile(null, null, List.of(), "x".repeat(401), null);
+            for (DoctorProfile wrong : List.of(free, essay)) {
+                assertThatThrownBy(() -> doctorAdmin.create(
+                                adminA, new DoctorDetails("Dr. X", null, WorkingHours.NONE, wrong, null)))
+                        .isInstanceOf(ConstraintViolationException.class);
             }
         }
     }
@@ -200,6 +276,9 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
             assertThatThrownBy(() -> queueAdmin.get(adminB, queueA)).isInstanceOf(NotFoundException.class);
             assertThatThrownBy(() -> queueAdmin.update(adminB, queueA, pool(Set.of())))
                     .isInstanceOf(NotFoundException.class);
+            assertThatThrownBy(() -> queueAdmin.setActive(adminB, queueA, false))
+                    .isInstanceOf(NotFoundException.class);
+            assertThatThrownBy(() -> queueAdmin.renewDisplayKey(adminB, queueA)).isInstanceOf(NotFoundException.class);
             assertThat(queueAdmin.list(adminB)).isEmpty();
         }
 
@@ -241,6 +320,17 @@ class ClinicAdminServicesIT extends AbstractIntegrationTest {
                     .isNotEqualTo(created.displayKey());
             assertThat(stored.getQrSecret()).hasSize(32);
             assertThat(created.queue().doctorIds()).containsExactly(doctorA.id());
+        }
+
+        @Test
+        void aNewDisplayKeyReplacesTheOldOne() {
+            CreatedQueue created = queueAdmin.create(adminA, "general", pool(Set.of()));
+            UUID id = created.queue().id();
+
+            CreatedQueue renewed = queueAdmin.renewDisplayKey(adminA, id);
+
+            assertThat(directory.displayKeyMatches(id, created.displayKey())).isFalse();
+            assertThat(directory.displayKeyMatches(id, renewed.displayKey())).isTrue();
         }
 
         @Test

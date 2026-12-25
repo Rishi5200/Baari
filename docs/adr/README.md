@@ -30,3 +30,4 @@ Why Baari is built the way it is, one decision per file. A changed decision gets
 | [0024](0024-call-next-idempotency-key.md) | "Call next" carries an idempotency key |
 | [0025](0025-close-forgotten-days.md) | A day nobody closed is closed by the system |
 | [0026](0026-plain-staff-pages.md) | Staff pages say what to do next, and start with today's queues |
+| [0027](0027-front-desk-setup-and-doctor-profiles.md) | The front desk keeps doctors and queues up to date, and patients see who treats what |

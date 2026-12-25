@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Pieces shared by the clinic page and the join page. */-->
+
+<!--/* When a doctor is in: today's times, or else the next day. Also used on the join page. */-->
+<th:block th:fragment="when(d)">
+  <p class="when" th:unless="${#lists.isEmpty(d.today())}"><span class="dot" aria-hidden="true"></span><strong th:text="#{doctor.today}">Today</strong>
+    <span th:text="${#strings.listJoin(d.today(), ', ')}">9:30 am – 1:30 pm</span></p>
+  <p class="when later" th:if="${d.next() != null}"><span class="dot" aria-hidden="true"></span><strong th:text="#{doctor.next}">Next in</strong>
+    <span th:text="${d.next()}">Mon 28 Dec, 9:30 am</span></p>
+  <p class="when away" th:if="${d.daysOff() != null}"><span class="dot" aria-hidden="true"></span><strong th:text="#{doctor.away}">Away</strong>
+    <span th:text="${d.daysOff()}">26 Dec – 28 Dec</span></p>
+</th:block>
+
+<!--/* A wait in words; the numbers come from EtaDisplay. */-->
+<th:block th:fragment="wait(w)" th:text="${w.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${w.kind().name() == 'RANGE'} ? #{wait.range(${w.fromMinutes()},${w.toMinutes()})} : #{wait.over})">20–30 minutes</th:block>
+</body>
+</html>

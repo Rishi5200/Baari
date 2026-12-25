@@ -39,9 +39,10 @@ class SecurityConfig {
                         // patients have no login; the public code in their link is the key
                         .requestMatchers("/api/public/**")
                         .permitAll()
-                        // patient pages (join, token) and the TV: the queue id, public code or display
+                        // the clinic's public page, patient pages (join, token) and the TV: the queue id, public code
+                        // or display
                         // key in the link is the credential; the services check it
-                        .requestMatchers("/j/**", "/t/**", "/display/**", "/api/display/**")
+                        .requestMatchers("/c/**", "/j/**", "/t/**", "/display/**", "/api/display/**")
                         .permitAll()
                         // queue work is for clinic staff; the platform admin runs no queues
                         .requestMatchers("/api/staff/**")
@@ -55,7 +56,10 @@ class SecurityConfig {
                         // every clinic role may look at the doctor and queue lists
                         .requestMatchers(HttpMethod.GET, "/admin/doctors", "/admin/queues")
                         .hasAnyRole("CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST")
-                        // everything else under /admin (forms, changes, staff) is for the clinic admin
+                        // the front desk keeps doctors and queues up to date (ADR 0027)
+                        .requestMatchers("/admin/doctors/**", "/admin/queues/**")
+                        .hasAnyRole("CLINIC_ADMIN", "RECEPTIONIST")
+                        // everything else under /admin (staff logins, settings) is for the clinic admin
                         .requestMatchers("/admin/**")
                         .hasRole("CLINIC_ADMIN")
                         .anyRequest()

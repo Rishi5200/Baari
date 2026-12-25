@@ -48,8 +48,7 @@
   /** Runs an action; shows the server's message if it is refused; refreshes the board either way. */
   async function act(path, body) {
     try {
-      await post(path, body);
-      return true;
+      return await post(path, body) || true;
     } catch (problem) {
       toast(problem.detail || T.error);
       return false;
@@ -282,20 +281,30 @@
   }
   byId('call-next').addEventListener('click', callNext);
 
+  // The number to tell the patient, and a slip with a code to follow it on a phone.
+  function showGiven(issued, name) {
+    const given = byId('given');
+    given.querySelector('span').textContent = T.given.replace('{0}', issued.displayCode).replace('{1}', name);
+    given.querySelector('a').href = '/t/' + encodeURIComponent(issued.publicCode) + '/slip';
+    given.hidden = false;
+  }
+
   byId('walkin').addEventListener('submit', async function (event) {
     event.preventDefault();
     const form = event.target;
     const phone = form.phone.value.trim();
     // The key makes a double click harmless: the server returns the same token for the same key.
     form.dataset.key = form.dataset.key || uuid();
-    const ok = await act('/queues/' + queueId + '/tokens', {
-      name: form.name.value.trim(),
+    const name = form.name.value.trim();
+    const issued = await act('/queues/' + queueId + '/tokens', {
+      name: name,
       phone: phone || null,
       visitType: form.visitType.value,
       priority: form.priority.value,
       idempotencyKey: form.dataset.key
     });
-    if (ok) {
+    if (issued) {
+      showGiven(issued, name);
       form.reset();
       delete form.dataset.key;
       form.name.focus();

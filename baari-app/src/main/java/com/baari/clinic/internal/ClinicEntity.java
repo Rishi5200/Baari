@@ -1,5 +1,6 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.ClinicDetails;
 import com.baari.clinic.ClinicSettings;
 import com.baari.clinic.ClinicView;
 import com.baari.common.AssignedIdEntity;
@@ -36,6 +37,12 @@ public class ClinicEntity extends AssignedIdEntity {
     @Column(name = "settings", nullable = false)
     private ClinicSettings settings = ClinicSettings.NONE;
 
+    @Column(name = "address")
+    private String address;
+
+    @Column(name = "phone")
+    private String phone;
+
     protected ClinicEntity() {}
 
     public ClinicEntity(UUID id, String slug, String name, ZoneId timezone, Instant createdAt) {
@@ -58,7 +65,17 @@ public class ClinicEntity extends AssignedIdEntity {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
+    public void update(ClinicDetails details) {
+        this.name = Objects.requireNonNull(details.name(), "name");
+        this.address = blankToNull(details.address());
+        this.phone = blankToNull(details.phone());
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
+    }
+
     public ClinicView toView() {
-        return new ClinicView(getId(), slug, name, ZoneId.of(timezone));
+        return new ClinicView(getId(), slug, name, ZoneId.of(timezone), address, phone);
     }
 }

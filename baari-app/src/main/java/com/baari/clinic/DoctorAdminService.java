@@ -12,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Doctors of the caller's clinic. Writes need CLINIC_ADMIN; reads are open to all staff of the
- * clinic. Doctors are deactivated rather than deleted.
+ * Doctors of the caller's clinic. The front desk and the clinic admin may change them; all
+ * staff of the clinic may read them. Doctors are deactivated rather than deleted.
  */
 @Service
 @Validated
@@ -41,7 +41,7 @@ public class DoctorAdminService {
 
     @Transactional
     public DoctorView create(StaffPrincipal caller, @Valid DoctorDetails details) {
-        UUID clinicId = Permissions.requireClinicAdmin(caller);
+        UUID clinicId = Permissions.requireFrontDesk(caller);
         DoctorEntity doctor = new DoctorEntity(Ids.newId(), clinicId, details.name(), details.roomLabel());
         doctor.update(details);
         return doctors.save(doctor).toView();
@@ -49,7 +49,7 @@ public class DoctorAdminService {
 
     @Transactional
     public DoctorView update(StaffPrincipal caller, UUID doctorId, @Valid DoctorDetails details) {
-        UUID clinicId = Permissions.requireClinicAdmin(caller);
+        UUID clinicId = Permissions.requireFrontDesk(caller);
         DoctorEntity doctor = find(doctorId, clinicId);
         doctor.update(details);
         return doctor.toView();
@@ -57,7 +57,7 @@ public class DoctorAdminService {
 
     @Transactional
     public DoctorView setActive(StaffPrincipal caller, UUID doctorId, boolean active) {
-        UUID clinicId = Permissions.requireClinicAdmin(caller);
+        UUID clinicId = Permissions.requireFrontDesk(caller);
         DoctorEntity doctor = find(doctorId, clinicId);
         doctor.setActive(active);
         return doctor.toView();

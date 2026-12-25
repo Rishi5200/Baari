@@ -1,12 +1,15 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.DaysOff;
 import com.baari.clinic.DoctorDetails;
+import com.baari.clinic.DoctorProfile;
 import com.baari.clinic.DoctorView;
 import com.baari.clinic.WorkingHours;
 import com.baari.common.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -34,6 +37,16 @@ public class DoctorEntity extends AssignedIdEntity {
     @Column(name = "hours", nullable = false)
     private WorkingHours hours = WorkingHours.NONE;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "profile", nullable = false)
+    private DoctorProfile profile = DoctorProfile.NONE;
+
+    @Column(name = "off_from")
+    private LocalDate offFrom;
+
+    @Column(name = "off_until")
+    private LocalDate offUntil;
+
     protected DoctorEntity() {}
 
     public DoctorEntity(UUID id, UUID clinicId, String name, String roomLabel) {
@@ -52,6 +65,9 @@ public class DoctorEntity extends AssignedIdEntity {
         this.name = Objects.requireNonNull(details.name(), "name");
         this.roomLabel = details.roomLabel();
         this.hours = Objects.requireNonNull(details.hours(), "hours");
+        this.profile = Objects.requireNonNull(details.profile(), "profile");
+        this.offFrom = details.daysOff() == null ? null : details.daysOff().from();
+        this.offUntil = details.daysOff() == null ? null : details.daysOff().until();
     }
 
     public void setActive(boolean active) {
@@ -59,6 +75,7 @@ public class DoctorEntity extends AssignedIdEntity {
     }
 
     public DoctorView toView() {
-        return new DoctorView(getId(), clinicId, name, roomLabel, active, hours);
+        DaysOff daysOff = offFrom == null ? null : new DaysOff(offFrom, offUntil);
+        return new DoctorView(getId(), clinicId, name, roomLabel, active, hours, profile, daysOff);
     }
 }

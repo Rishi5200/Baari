@@ -6,21 +6,31 @@
 <main>
   <div class="page-head">
     <h1>Doctors</h1>
-    <a th:if="${isClinicAdmin}" class="button" th:href="@{/admin/doctors/new}">Add doctor</a>
+    <div class="toolbar">
+      <a class="button secondary" th:href="@{/c/{c}(c=${clinicSlug})}" target="_blank">What patients see</a>
+      <a th:if="${canSetUp}" class="button" th:href="@{/admin/doctors/new}">Add doctor</a>
+    </div>
   </div>
   <th:block th:replace="~{layout :: flash}"></th:block>
 
   <p th:if="${#lists.isEmpty(doctors)}" class="card empty">No doctors yet.</p>
-  <div class="card table-card" th:unless="${#lists.isEmpty(doctors)}">
+  <div class="card table-card stack" th:unless="${#lists.isEmpty(doctors)}">
   <table>
-    <thead><tr><th>Name</th><th>Room</th><th>Hours</th><th>Status</th><th th:if="${isClinicAdmin}"></th></tr></thead>
+    <thead><tr><th>Doctor</th><th>Room</th><th>Hours</th><th>Status</th><th th:if="${canSetUp}"></th></tr></thead>
     <tbody>
     <tr th:each="d : ${doctors}" th:classappend="${d.active()} ? '' : 'inactive'">
-      <td th:text="${d.name()}">Dr. Name</td>
+      <td><strong th:text="${d.name()}">Dr. Name</strong>
+        <div class="muted small" th:text="${d.profile().speciality()}">General physician</div></td>
       <td th:text="${d.roomLabel()}">Room 1</td>
-      <td><div th:each="line : ${T(com.baari.web.HoursText).of(d.hours())}" th:text="${line}">Mon–Sat 09:30–13:30</div></td>
-      <td th:text="${d.active()} ? 'Active' : 'Inactive'">Active</td>
-      <td th:if="${isClinicAdmin}" class="actions">
+      <td><div th:each="line : ${T(com.baari.web.HoursText).of(d.hours())}" th:text="${line}">Mon–Sat 09:30–13:30</div>
+        <span class="muted" th:if="${d.hours().isEmpty()}">Not set</span></td>
+      <td>
+        <span th:text="${d.active()} ? 'Active' : 'Inactive'">Active</span>
+        <div class="badge" th:if="${d.daysOff() != null and !d.daysOff().until().isBefore(today)}"
+             th:text="|Off ${d.daysOff().from()} to ${d.daysOff().until()}|">Off</div>
+        <div class="badge" th:if="${d.active() and !inAQueue.contains(d.id())}">Not in a queue yet</div>
+      </td>
+      <td th:if="${canSetUp}" class="actions">
         <a th:href="@{/admin/doctors/{id}/edit(id=${d.id()})}">Edit</a>
         <form method="post" th:action="@{/admin/doctors/{id}/active(id=${d.id()})}" class="inline">
           <input type="hidden" name="active" th:value="${!d.active()}">

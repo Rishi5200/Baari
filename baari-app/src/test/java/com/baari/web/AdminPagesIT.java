@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.baari.AbstractIntegrationTest;
 import com.baari.clinic.ClinicAdminService;
 import com.baari.clinic.ClinicView;
+import com.baari.clinic.DaysOff;
 import com.baari.clinic.DoctorAdminService;
 import com.baari.clinic.DoctorDetails;
 import com.baari.clinic.DoctorView;
@@ -23,12 +24,15 @@ import com.baari.clinic.QrMode;
 import com.baari.clinic.QueueAdminService;
 import com.baari.clinic.QueueDetails;
 import com.baari.clinic.QueueMode;
+import com.baari.clinic.ServiceQueueView;
 import com.baari.clinic.StaffAdminService;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.clinic.WorkingHours;
 import com.baari.identity.internal.StaffUserDetails;
+import com.baari.queue.QueueDayService;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
@@ -67,6 +71,9 @@ class AdminPagesIT extends AbstractIntegrationTest {
 
     @Autowired
     QueueAdminService queueAdmin;
+
+    @Autowired
+    QueueDayService days;
 
     @Autowired
     StaffAdminService staffAdmin;
@@ -156,6 +163,14 @@ class AdminPagesIT extends AbstractIntegrationTest {
                 .param("displayCodePrefix", "A");
     }
 
+    private MockHttpServletRequestBuilder setQueueActive(UUID id) {
+        return post("/admin/queues/{id}/active", id).with(csrf()).param("active", "false");
+    }
+
+    private MockHttpServletRequestBuilder renewTvKey(UUID id) {
+        return post("/admin/queues/{id}/display-key", id).with(csrf());
+    }
+
     private MockHttpServletRequestBuilder createStaff() {
         return post("/admin/staff")
                 .with(csrf())
@@ -195,6 +210,8 @@ class AdminPagesIT extends AbstractIntegrationTest {
                         setDoctorActive(doctorA.id()),
                         get("/admin/queues/{id}/edit", queueA),
                         updateQueue(queueA),
+                        setQueueActive(queueA),
+                        renewTvKey(queueA),
                         get("/admin/staff/{id}", staffUserA),
                         changeRole(staffUserA),
                         resetPassword(staffUserA),
@@ -250,9 +267,32 @@ class AdminPagesIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void receptionistCannotManageDoctors() throws Exception {
+    void theFrontDeskKeepsDoctorsAndQueuesUpToDate() throws Exception {
         expectStatus(
                 receptionistA,
+                List.of(
+                        get("/admin/doctors/new"),
+                        get("/admin/doctors/{id}/edit", doctorA.id()),
+                        get("/admin/queues/new"),
+                        get("/admin/queues/{id}/edit", queueA),
+                        get("/admin/queues/{id}/poster", queueA)),
+                200);
+        mvc.perform(createDoctor().with(as(receptionistA))).andExpect(redirectedUrl("/admin/doctors"));
+        assertThat(doctorAdmin.list(adminA)).extracting(DoctorView::name).contains("Dr. New");
+        mvc.perform(createQueue().with(as(receptionistA)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Queue created")));
+        // the start page leads there, but not to the pages that stay with the clinic admin
+        mvc.perform(get("/").with(as(receptionistA)))
+                .andExpect(content().string(containsString("class=\"card\" href=\"/admin/doctors\"")))
+                .andExpect(content().string(not(containsString("/admin/staff"))))
+                .andExpect(content().string(not(containsString("/admin/settings"))));
+    }
+
+    @Test
+    void doctorsCannotManageDoctors() throws Exception {
+        expectStatus(
+                doctorUserA,
                 List.of(
                         get("/admin/doctors/new"),
                         createDoctor(),
@@ -264,17 +304,23 @@ class AdminPagesIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void receptionistAndDoctorCannotManageQueuesOrStaffOrClinics() throws Exception {
+    void doctorsCannotManageQueues() throws Exception {
+        expectStatus(
+                doctorUserA,
+                List.of(
+                        get("/admin/queues/new"),
+                        createQueue(),
+                        updateQueue(queueA),
+                        setQueueActive(queueA),
+                        renewTvKey(queueA)),
+                403);
+        assertThat(queueAdmin.get(adminA, queueA).active()).isTrue();
+    }
+
+    @Test
+    void receptionistAndDoctorCannotManageStaffOrClinics() throws Exception {
         for (StaffPrincipal p : List.of(receptionistA, doctorUserA)) {
-            expectStatus(
-                    p,
-                    List.of(
-                            get("/admin/queues/new"),
-                            createQueue(),
-                            updateQueue(queueA),
-                            get("/admin/staff"),
-                            get("/platform/clinics")),
-                    403);
+            expectStatus(p, List.of(get("/admin/staff"), createStaff(), get("/platform/clinics")), 403);
         }
     }
 
@@ -283,10 +329,13 @@ class AdminPagesIT extends AbstractIntegrationTest {
         for (StaffPrincipal p : List.of(receptionistA, doctorUserA)) {
             mvc.perform(get("/admin/doctors").with(as(p)))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString(doctorA.name())))
-                    .andExpect(content().string(not(containsString("Add doctor"))));
+                    .andExpect(content().string(containsString(doctorA.name())));
             mvc.perform(get("/admin/queues").with(as(p))).andExpect(status().isOk());
         }
+        mvc.perform(get("/admin/doctors").with(as(doctorUserA)))
+                .andExpect(content().string(not(containsString("Add doctor"))));
+        mvc.perform(get("/admin/queues").with(as(doctorUserA)))
+                .andExpect(content().string(not(containsString("Add queue"))));
     }
 
     @Test
@@ -402,6 +451,111 @@ class AdminPagesIT extends AbstractIntegrationTest {
                     .andExpect(content().string(containsString("value=\"" + w[0] + "\"")));
         }
         assertThat(doctorAdmin.get(adminA, doctorA.id()).name()).isEqualTo(doctorA.name());
+    }
+
+    @Test
+    void aDoctorsProfileAndDaysOffAreSavedAndShownInTheFormAgain() throws Exception {
+        mvc.perform(updateDoctor(doctorA.id())
+                        .with(as(receptionistA))
+                        .param("speciality", "Child specialist")
+                        .param("treats", "Fever, Vaccination")
+                        .param("feeRupees", "500")
+                        .param("offFrom", "2099-01-05")
+                        .param("offUntil", ""))
+                .andExpect(redirectedUrl("/admin/doctors"));
+
+        DoctorView saved = doctorAdmin.get(adminA, doctorA.id());
+        assertThat(saved.profile().treats()).containsExactly("Fever", "Vaccination");
+        assertThat(saved.profile().feeRupees()).isEqualTo(500);
+        assertThat(saved.daysOff())
+                .isEqualTo(new DaysOff(LocalDate.of(2099, 1, 5), LocalDate.of(2099, 1, 5))); // one day
+        mvc.perform(get("/admin/doctors/{id}/edit", doctorA.id()).with(as(receptionistA)))
+                .andExpect(content().string(containsString("value=\"Fever, Vaccination\"")))
+                .andExpect(content().string(containsString("value=\"2099-01-05\"")));
+    }
+
+    @Test
+    void aProfileThatMakesNoSenseIsShownAgainAndNotSaved() throws Exception {
+        String[][] wrong = {
+            {"treats", "a very long sentence about everything this doctor has ever treated", "commas between them"},
+            {"feeRupees", "-5", "field-error"},
+            {"feeRupees", "free", "is not a valid value"},
+            {"offUntil", "2099-01-05", "Enter the first day off too."}
+        };
+        for (String[] w : wrong) {
+            mvc.perform(updateDoctor(doctorA.id()).with(as(adminA)).param(w[0], w[1]))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString(w[2])));
+        }
+        mvc.perform(updateDoctor(doctorA.id())
+                        .with(as(adminA))
+                        .param("offFrom", "2099-01-05")
+                        .param("offUntil", "2099-01-04"))
+                .andExpect(content().string(containsString("can&#39;t be before the first")));
+        assertThat(doctorAdmin.get(adminA, doctorA.id())).isEqualTo(doctorA);
+    }
+
+    @Test
+    void aQueueWithoutALinkNameGetsOneFromItsName() throws Exception {
+        MockHttpServletRequestBuilder evening = post("/admin/queues")
+                .with(csrf())
+                .with(as(receptionistA))
+                .param("slug", "")
+                .param("mode", "POOL")
+                .param("qrMode", "STATIC")
+                .param("displayCodePrefix", "E");
+        mvc.perform(evening.param("name", "Evening OPD")).andExpect(content().string(containsString("/display/")));
+        assertThat(queueAdmin.list(adminA)).extracting(ServiceQueueView::slug).contains("evening-opd");
+    }
+
+    @Test
+    void aQueueWhoseNameGivesNoLinkNameAsksForOne() throws Exception {
+        mvc.perform(post("/admin/queues")
+                        .with(csrf())
+                        .with(as(adminA))
+                        .param("name", "सामान्य")
+                        .param("mode", "POOL")
+                        .param("qrMode", "STATIC")
+                        .param("displayCodePrefix", "A"))
+                .andExpect(content().string(containsString("Please type a link name in English letters.")));
+        assertThat(queueAdmin.list(adminA)).hasSize(1);
+    }
+
+    @Test
+    void aQueueTurnedOffLeavesTheStartPageOnceItsDayIsOver() throws Exception {
+        days.open(adminA, queueA);
+        mvc.perform(setQueueActive(queueA).with(as(receptionistA))).andExpect(redirectedUrl("/admin/queues"));
+        String console = "/staff/queues/" + queueA;
+        mvc.perform(get("/").with(as(receptionistA))).andExpect(content().string(containsString(console)));
+
+        days.close(adminA, queueA);
+        mvc.perform(get("/").with(as(receptionistA))).andExpect(content().string(not(containsString(console))));
+        mvc.perform(get("/admin/queues").with(as(receptionistA)))
+                .andExpect(content().string(containsString("Turn on")));
+    }
+
+    @Test
+    void theClinicAdminChangesWhatPatientsSeeOfTheClinic() throws Exception {
+        MockHttpServletRequestBuilder save = post("/admin/settings/details")
+                .with(csrf())
+                .param("name", "Gill Clinic")
+                .param("address", "Sector 35")
+                .param("phone", "0172 555 0100");
+        mvc.perform(save.with(as(adminA))).andExpect(redirectedUrl("/admin/settings"));
+        assertThat(clinicAdmin.myClinic(adminA).address()).isEqualTo("Sector 35");
+
+        mvc.perform(post("/admin/settings/details")
+                        .with(csrf())
+                        .with(as(adminA))
+                        .param("name", "")
+                        .param("phone", "call us"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("use digits, spaces, + and - only")));
+        assertThat(clinicAdmin.myClinic(adminA).name()).isEqualTo("Gill Clinic");
+        expectStatus(
+                receptionistA,
+                List.of(post("/admin/settings/details").with(csrf()).param("name", "Mine")),
+                403);
     }
 
     @Test

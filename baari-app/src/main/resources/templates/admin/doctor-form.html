@@ -5,23 +5,64 @@
 <header th:replace="~{layout :: topbar}"></header>
 <main class="hours-form">
   <h1 th:text="${doctorId == null} ? 'Add doctor' : 'Edit doctor'">Add doctor</h1>
+  <p class="muted">Only the name is needed. The rest helps patients choose, and you can add it later.</p>
   <th:block th:replace="~{layout :: flash}"></th:block>
+  <p class="alert error" th:if="${errors != null and !errors.isEmpty()}">Not saved yet. Please check the marked fields.</p>
 
-  <form method="post" class="card"
+  <form method="post" class="sections"
         th:action="${doctorId == null} ? @{/admin/doctors} : @{/admin/doctors/{id}(id=${doctorId})}">
-    <label>Name
-      <input type="text" name="name" th:value="${form.name()}" required maxlength="120">
-      <small th:replace="~{layout :: fieldError('name')}"></small>
-    </label>
-    <label>Room (optional)
-      <input type="text" name="roomLabel" th:value="${form.roomLabel()}" maxlength="40">
-      <small th:replace="~{layout :: fieldError('roomLabel')}"></small>
-    </label>
-    <fieldset class="hours">
-      <legend>Weekly hours (optional)</legend>
-      <p class="small">Patients can join before the doctor arrives; their wait is then counted from the start time.
-        Leave a day empty if the doctor does not come. With no hours at all, waits assume the doctor is there
-        whenever the queue is open.</p>
+    <section class="card">
+      <h2>The doctor</h2>
+      <div class="pair">
+        <label>Name
+          <input type="text" name="name" th:value="${form.name()}" required maxlength="120" placeholder="Dr. Rajesh Sharma">
+          <small th:replace="~{layout :: fieldError('name')}"></small>
+        </label>
+        <label>Room
+          <input type="text" name="roomLabel" th:value="${form.roomLabel()}" maxlength="40" placeholder="Room 1">
+          <small th:replace="~{layout :: fieldError('roomLabel')}"></small>
+        </label>
+        <label>Speciality
+          <input type="text" name="speciality" th:value="${form.speciality()}" maxlength="80" list="specialities" placeholder="General physician" autocomplete="off">
+          <small th:replace="~{layout :: fieldError('speciality')}"></small>
+        </label>
+        <label>Qualifications
+          <input type="text" name="qualifications" th:value="${form.qualifications()}" maxlength="120" placeholder="MBBS, MD (Medicine)">
+          <small th:replace="~{layout :: fieldError('qualifications')}"></small>
+        </label>
+      </div>
+      <datalist id="specialities">
+        <option value="General physician"></option><option value="Child specialist"></option>
+        <option value="Skin specialist"></option><option value="Bone and joint specialist"></option>
+        <option value="Women's health (gynaecology)"></option><option value="Heart specialist"></option>
+        <option value="Ear, nose and throat"></option><option value="Eye specialist"></option>
+        <option value="Dentist"></option><option value="Diabetes and thyroid"></option>
+        <option value="Mental health"></option><option value="Physiotherapist"></option>
+      </datalist>
+    </section>
+
+    <section class="card">
+      <h2>What patients read</h2>
+      <label>Patients should see this doctor for
+        <input type="text" name="treats" th:value="${form.treats()}" maxlength="500" placeholder="Fever, cough, stomach pain, diabetes">
+        <span class="small">In everyday words, with commas between them.</span>
+        <small th:replace="~{layout :: fieldError('treats')}"></small>
+      </label>
+      <label>About the doctor
+        <textarea name="about" rows="3" maxlength="400" th:text="${form.about()}" placeholder="A sentence or two: experience, languages spoken."></textarea>
+        <small th:replace="~{layout :: fieldError('about')}"></small>
+      </label>
+      <label class="short">Consultation fee (₹)
+        <input type="number" name="feeRupees" min="0" max="100000" step="1" th:value="${form.feeRupees()}">
+        <small th:replace="~{layout :: fieldError('feeRupees')}"></small>
+      </label>
+    </section>
+
+    <section class="card hours">
+      <h2>Weekly hours</h2>
+      <p class="small muted">Leave a day empty if the doctor does not come. The second pair is for an evening session.
+        Waiting times are counted from the start time.</p>
+      <div class="scroll">
       <table>
         <thead><tr><th>Day</th><th>From</th><th>To</th><th>From</th><th>To</th></tr></thead>
         <tbody>
@@ -34,13 +75,32 @@
         </tr>
         </tbody>
       </table>
+      </div>
       <small th:replace="~{layout :: fieldError('hours')}"></small>
-    </fieldset>
+      <p><button type="button" class="secondary" id="copy-monday" hidden>Copy Monday to Tuesday–Saturday</button></p>
+    </section>
+
+    <section class="card">
+      <h2>Days off</h2>
+      <p class="small muted">For a holiday or leave. The weekly hours stay as they are, and patients see when the doctor is back.</p>
+      <div class="pair">
+        <label>First day off
+          <input type="date" name="offFrom" th:value="${form.offFrom()}">
+          <small th:replace="~{layout :: fieldError('offFrom')}"></small>
+        </label>
+        <label>Last day off
+          <input type="date" name="offUntil" th:value="${form.offUntil()}">
+          <small th:replace="~{layout :: fieldError('offUntil')}"></small>
+        </label>
+      </div>
+    </section>
+
     <div class="form-actions">
       <button type="submit">Save</button>
       <a th:href="@{/admin/doctors}">Cancel</a>
     </div>
   </form>
 </main>
+<script th:src="@{/js/doctor-form.js}" defer></script>
 </body>
 </html>

@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -82,17 +83,16 @@ class QueuePages {
     String create(
             StaffPrincipal caller, @Valid @ModelAttribute("form") QueueForm form, BindingResult result, Model model) {
         Map<String, String> errors = FormErrors.of(result);
-        if (form.slug() == null || form.slug().isBlank()) {
-            errors.putIfAbsent("slug", "must not be blank");
+        String slug = errors.isEmpty() ? form.slugOrFromName() : "";
+        if (errors.isEmpty() && slug.isEmpty()) {
+            errors.put("slug", "Please type a link name in English letters.");
         }
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
             return form(caller, model, null, form);
         }
         try {
-            CreatedQueue created = queues.create(caller, form.slug(), form.toDetails());
-            model.addAttribute("created", created);
-            return "admin/queue-created";
+            return displayKey(model, queues.create(caller, slug, form.toDetails()), true);
         } catch (DuplicateException | InvalidRequestException e) {
             model.addAttribute("formError", e.getMessage());
             return form(caller, model, null, form);
@@ -124,6 +124,33 @@ class QueuePages {
         }
         redirect.addFlashAttribute("flash", "Queue saved.");
         return "redirect:/admin/queues";
+    }
+
+    @PostMapping("/{id}/active")
+    String setActive(
+            StaffPrincipal caller, @PathVariable UUID id, @RequestParam boolean active, RedirectAttributes redirect) {
+        queues.setActive(caller, id, active);
+        redirect.addFlashAttribute("flash", active ? "Queue turned on." : "Queue turned off.");
+        return "redirect:/admin/queues";
+    }
+
+    /** Rendered directly for the same reason as in {@link #create}. */
+    @PostMapping("/{id}/display-key")
+    String renewDisplayKey(StaffPrincipal caller, @PathVariable UUID id, Model model) {
+        return displayKey(model, queues.renewDisplayKey(caller, id), false);
+    }
+
+    private static String displayKey(Model model, CreatedQueue created, boolean isNew) {
+        model.addAttribute("created", created);
+        model.addAttribute("isNew", isNew);
+        model.addAttribute(
+                "tvUrl",
+                ServletUriComponentsBuilder.fromCurrentContextPath()
+                        .path("/display/{id}")
+                        .queryParam("key", "{key}")
+                        .buildAndExpand(created.queue().id(), created.displayKey())
+                        .toUriString());
+        return "admin/queue-created";
     }
 
     private String form(StaffPrincipal caller, Model model, UUID queueId, QueueForm form) {

@@ -56,14 +56,16 @@ ABDM/ABHA integration (mention as future work only).
 | Role | Who | Can |
 |---|---|---|
 | `PATIENT` (anonymous) | Anyone with the QR / a token link | Join queue, view own token, cancel own token, link Telegram |
-| `RECEPTIONIST` | Clinic front desk | Open/pause/close day, issue walk-in tokens, call next, mark no-show, recall, set priority, cancel |
+| `RECEPTIONIST` | Clinic front desk | Open/pause/close day, issue walk-in tokens, call next, mark no-show, recall, set priority, cancel; manage doctors and queues (ADR 0027) |
 | `DOCTOR` | Doctor | Everything reception can do for their own queue(s); start/complete consultation |
-| `CLINIC_ADMIN` | Clinic owner | Manage doctors, queues, staff, settings; view analytics |
+| `CLINIC_ADMIN` | Clinic owner | Everything reception can do; manage staff logins, clinic details and settings; view analytics |
 | `PLATFORM_ADMIN` | You | Create clinics; view platform health |
 | `DISPLAY` | TV screen | Read-only display stream via a per-queue display key |
 
 ### 2.2 Screens (Thymeleaf and plain JavaScript; mobile-first; English + Hindi via `messages_hi.properties`)
-1. **Join page** `/j/{clinicSlug}/{queueSlug}`: clinic name, doctor, current queue length,
+0. **Clinic page** `/c/{clinicSlug}`: every doctor with their speciality, the problems they treat, today's
+   hours or the next day they are in, and their queues with the current wait (ADR 0027).
+1. **Join page** `/j/{clinicSlug}/{queueSlug}`: clinic name, doctors (speciality, hours), current queue length,
    current typical wait; form with name (required), phone (optional but needed for SMS),
    visit type (New / Follow-up), consent checkbox with a short privacy notice. Submit → token page.
 2. **Token page** `/t/{publicCode}`: big display code (`A-017`), status, position ("5 ahead
@@ -78,15 +80,15 @@ ABDM/ABHA integration (mention as future work only).
    (`N` = call next, `C` = complete). Updates live via SSE.
 5. **TV display** `/display/{queueId}?key=…`: "Now serving A-012 → Room 2", next 5 display
    codes (no names), rotating QR code for joining (if ROTATING mode), typical wait.
-6. **Clinic admin** `/staff/admin/...`: doctors, queues (slug, mode SINGLE/POOL, QR mode,
-   settings), staff users, print QR poster (PDF/HTML print view).
+6. **Setup** `/admin/...`: doctors (profile, weekly hours, days off) and queues (slug, mode SINGLE/POOL, QR mode,
+   on/off, TV link) for reception and the clinic admin; clinic details, settings, staff users, print QR poster (PDF/HTML print view).
 7. **Analytics** `/staff/analytics`: per day: patients served, median/p90 wait, no-show rate,
    ETA accuracy, busiest hours heatmap.
 
 ### 2.3 Key journeys (write an integration test for each)
 - **J1 Patient joins & is served:** scan → join → WAITING (position 4, ETA 15–25) → others
   complete → "3 ahead" notification → CALLED → IN_CONSULTATION → COMPLETED.
-- **J2 Walk-in without a phone:** receptionist issues token for "Ramesh" → prints/says `A-018`.
+- **J2 Walk-in without a phone:** receptionist issues token for "Ramesh" → prints/says `A-018` (a slip with a QR code, ADR 0027).
 - **J3 No-show & recall:** called patient absent for 3 min → reception marks NO_SHOW → patient
   arrives → Recall → re-inserted after 2 waiting patients (configurable).
 - **J4 Emergency:** reception marks a waiting token EMERGENCY → it's next on call-next.
@@ -732,13 +734,13 @@ Tasks
 - Entities, repositories, admin services (create clinic [platform admin], CRUD doctors, queues,
   staff [clinic admin]).
 - Security: form login, roles, Redis sessions, CSRF, lockout, `TenantContext`.
-- Dev profile seed: clinic "Sharma Clinic, Chandigarh" with 2 doctors, queues `dr-sharma` (SINGLE)
+- Dev profile seed: clinic "Sharma Clinic, Chandigarh" with 2 doctors, queues `dr-sharma` and `dr-gill` (SINGLE)
   and `general` (POOL), one user per role.
 - Minimal Thymeleaf admin pages (lists + forms) using a base layout.
 Done when
 - [ ] Login/logout works; wrong password ×5 locks for 15 min (test with MutableClock or Redis TTL)
 - [ ] Tenant isolation test matrix passes (clinic B user → 404 on clinic A resources)
-- [ ] DOCTOR cannot manage staff; RECEPTIONIST cannot manage doctors (403)
+- [ ] DOCTOR cannot manage staff; RECEPTIONIST cannot manage staff (403; doctors and queues are allowed since ADR 0027)
 
 ### Phase 2 — Queue core (4–5 days). The heart of the project
 Tasks

@@ -77,6 +77,15 @@ public class ClinicAdminService {
         return clinics.findById(clinicId).map(ClinicEntity::toView).orElseThrow(() -> new NotFoundException("Clinic"));
     }
 
+    /** Name, address and phone number of the caller's own clinic, as patients see them. */
+    @Transactional
+    public ClinicView updateMyClinic(StaffPrincipal caller, @Valid ClinicDetails details) {
+        ClinicEntity clinic = clinics.findById(Permissions.requireClinicAdmin(caller))
+                .orElseThrow(() -> new NotFoundException("Clinic"));
+        clinic.update(details);
+        return clinic.toView();
+    }
+
     private static ZoneId parseZone(String timezone) {
         try {
             return ZoneId.of(timezone);

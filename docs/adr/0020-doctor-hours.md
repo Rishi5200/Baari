@@ -42,4 +42,4 @@ the doctor arrives, and their wait is counted from the doctor's start time.
 - For up to 30 minutes after the last morning patient, a new patient is still told a short wait.
 - A queue so long that it runs past the end of a session is projected as if the doctor stays.
 - Holidays and one-off changes are not modelled; the admin edits the hours, or reception does not open
-  the day.
+  the day. (Days off per doctor were added later, ADR 0027.)

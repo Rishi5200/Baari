@@ -9,7 +9,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,7 +23,7 @@ import java.util.UUID;
  * <p>Public only because templates call its methods through reflection (SpEL needs public types).
  */
 public record QueueForm(
-        @Size(max = 60) @Pattern(regexp = ValidationPatterns.SLUG)
+        @Size(max = 60) @Pattern(regexp = "|" + ValidationPatterns.SLUG)
         String slug,
 
         @NotBlank @Size(max = 120) String name,
@@ -47,6 +49,22 @@ public record QueueForm(
     QueueDetails toDetails() {
         return new QueueDetails(
                 name, mode, qrMode, displayCodePrefix, doctorIds == null ? Set.of() : Set.copyOf(doctorIds));
+    }
+
+    /**
+     * The link name to create the queue with: the one typed, or one made from the queue's name
+     * ("Dr. Sharma" becomes "dr-sharma"). Empty if the name has no Latin letters or digits.
+     */
+    String slugOrFromName() {
+        if (slug != null && !slug.isBlank()) {
+            return slug;
+        }
+        String plain = Normalizer.normalize(name, Normalizer.Form.NFD)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\p{M}", "")
+                .replaceAll("[^a-z0-9]+", " ")
+                .strip();
+        return plain.substring(0, Math.min(plain.length(), 60)).strip().replace(' ', '-');
     }
 
     public boolean hasDoctor(UUID doctorId) {

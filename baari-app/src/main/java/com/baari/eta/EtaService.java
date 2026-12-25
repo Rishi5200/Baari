@@ -6,7 +6,6 @@ import com.baari.clinic.PublicQueue;
 import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
-import com.baari.clinic.WorkingHours;
 import com.baari.queue.Board;
 import com.baari.queue.DisplayBoard;
 import com.baari.queue.Priority;
@@ -455,16 +454,13 @@ public class EtaService {
                         .filter(Objects::nonNull)
                         .max(Comparator.naturalOrder())
                         .orElse(null);
-                WorkingHours hours = queue.doctors().stream()
+                DoctorPresence presence = queue.doctors().stream()
                         .filter(d -> d.id().equals(doctorId))
-                        .map(DoctorView::hours)
                         .findFirst()
-                        .orElse(WorkingHours.NONE);
-                servers.add(new QueueProjector.Server(
-                        doctorId,
-                        null,
-                        session,
-                        DoctorPresence.of(hours, lastActive, now, queue.info().timezone())));
+                        .map(d -> DoctorPresence.of(
+                                d, lastActive, now, queue.info().timezone()))
+                        .orElse(DoctorPresence.HERE);
+                servers.add(new QueueProjector.Server(doctorId, null, session, presence));
             }
             for (LiveToken t : consults) {
                 servers.add(new QueueProjector.Server(

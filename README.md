@@ -26,21 +26,28 @@ on their phone, so they can step out and come back in time.
 |---|---|
 | <img src="docs/images/reception.png" alt="Reception page: call next, add a walk-in, and the expected time of every waiting patient"> | <img src="docs/images/languages.png" alt="The same token page on two phones, in English and in Hindi"> |
 
+Patients can also start from the clinic's own page, which says which doctor treats what and when they are in:
+
+<img src="docs/images/doctors.png" width="640" alt="The clinic's page: two doctors with their speciality, today's hours, the problems they treat and a button to get a token">
+
 <sub>Real screens of the demo clinic, with made-up patients. The demo runs at three times real speed.</sub>
 
 <details>
 <summary><b>Everything each person can do</b></summary>
 
-- **Patients** scan a QR code (no app, no login), see the wait to expect before joining, get a token
+- **Patients** see which doctor treats which problem and when each one is in, on the clinic's own page. They
+  scan a QR code (no app, no login), see the wait to expect before joining, get a token
   like `A-017`, and follow their position and a wait range that updates live. They can cancel. Pages
   and alerts are in English or Hindi. The clinic prints a QR poster for the door; for
   queues in rotating mode, the TV shows a QR code that changes every minute, so nobody can join from home.
-- **Reception** starts from today's queues, and the page says what to do next. They open the day, add walk-ins, marks priority (elderly, pregnant, disabled) and
-  emergencies, and calls, starts, completes, marks no-shows and recalls them.
+- **Reception** starts from today's queues, and the page says what to do next. They open the
+  day, add walk-ins (with a printed slip), mark priority (elderly, pregnant, disabled) and emergencies, and call,
+  start, complete, mark no-shows and recall. They also keep doctors (what they treat, fee, hours, days off)
+  and queues up to date.
 - **Doctors** call their next patient. A queue can be served by one doctor or a pool of doctors.
 - **The TV** shows "now serving" and the next tokens, updated instantly, the wait to expect for
   someone joining now, and the rotating join QR code.
-- **Clinic admins** manage doctors, queues, staff and the clinic's own settings (grace period, limits, how
+- **Clinic admins** can do all of that, and manage staff logins, the clinic's details and its settings (grace period, limits, how
   early patients are called back), and see daily figures, the busiest hours and how accurate the
   estimates were.
 - **Every staff user**, the platform admin included, can change their own password; their other

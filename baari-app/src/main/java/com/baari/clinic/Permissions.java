@@ -8,7 +8,9 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>Creating clinics: PLATFORM_ADMIN.
- *   <li>Managing doctors, queues and staff of a clinic: CLINIC_ADMIN of that clinic.
+ *   <li>Managing staff logins and settings of a clinic: CLINIC_ADMIN of that clinic.
+ *   <li>Managing its doctors and queues: also RECEPTIONIST, who is the one at the desk when a
+ *       doctor's hours change or a new doctor starts (ADR 0027).
  *   <li>Reading doctors and queues: any staff member of that clinic (consoles need them).
  * </ul>
  *
@@ -27,6 +29,13 @@ final class Permissions {
 
     static UUID requireClinicAdmin(StaffPrincipal p) {
         if (p.role() != StaffRole.CLINIC_ADMIN) {
+            throw new ForbiddenException();
+        }
+        return clinicOf(p);
+    }
+
+    static UUID requireFrontDesk(StaffPrincipal p) {
+        if (p.role() != StaffRole.CLINIC_ADMIN && p.role() != StaffRole.RECEPTIONIST) {
             throw new ForbiddenException();
         }
         return clinicOf(p);

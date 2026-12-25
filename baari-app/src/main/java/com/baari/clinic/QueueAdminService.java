@@ -19,7 +19,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
-/** Service queues of the caller's clinic. Writes need CLINIC_ADMIN; reads are open to clinic staff. */
+/**
+ * Service queues of the caller's clinic. The front desk and the clinic admin may change them; all
+ * staff of the clinic may read them. Queues are switched off rather than deleted.
+ */
 @Service
 @Validated
 public class QueueAdminService {
@@ -54,7 +57,7 @@ public class QueueAdminService {
             StaffPrincipal caller,
             @NotBlank @Size(max = 60) @Pattern(regexp = ValidationPatterns.SLUG) String slug,
             @Valid QueueDetails details) {
-        UUID clinicId = Permissions.requireClinicAdmin(caller);
+        UUID clinicId = Permissions.requireFrontDesk(caller);
         checkDoctors(clinicId, details);
         if (queues.existsByClinicIdAndSlug(clinicId, slug)) {
             throw new DuplicateException("A queue with this slug already exists in your clinic.");
@@ -76,12 +79,34 @@ public class QueueAdminService {
 
     @Transactional
     public ServiceQueueView update(StaffPrincipal caller, UUID queueId, @Valid QueueDetails details) {
-        UUID clinicId = Permissions.requireClinicAdmin(caller);
+        UUID clinicId = Permissions.requireFrontDesk(caller);
         ServiceQueueEntity queue = find(queueId, clinicId);
         checkDoctors(clinicId, details);
         queue.update(details.name(), details.mode(), details.qrMode(), details.displayCodePrefix());
         queue.assignDoctors(details.doctorIds());
         return queue.toView();
+    }
+
+    /** Switching off hides the queue and stops new days; a day that is already open can be finished. */
+    @Transactional
+    public ServiceQueueView setActive(StaffPrincipal caller, UUID queueId, boolean active) {
+        UUID clinicId = Permissions.requireFrontDesk(caller);
+        ServiceQueueEntity queue = find(queueId, clinicId);
+        queue.setActive(active);
+        return queue.toView();
+    }
+
+    /**
+     * A new key for the waiting-room TV, for a clinic that lost the old one: only its hash is stored,
+     * so it can't be shown again. TVs still using the old key need the new link.
+     */
+    @Transactional
+    public CreatedQueue renewDisplayKey(StaffPrincipal caller, UUID queueId) {
+        UUID clinicId = Permissions.requireFrontDesk(caller);
+        ServiceQueueEntity queue = find(queueId, clinicId);
+        String displayKey = Secrets.randomToken(SECRET_BYTES);
+        queue.replaceDisplayKey(Secrets.sha256Hex(displayKey));
+        return new CreatedQueue(queue.toView(), displayKey);
     }
 
     /**

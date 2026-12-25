@@ -13,7 +13,7 @@
     </div>
 
     <div id="today">
-      <p class="card empty" th:if="${#lists.isEmpty(queues)}" th:text="#{home.none}">There is no queue for you yet.</p>
+      <p class="card empty" th:if="${#lists.isEmpty(queues)}" th:text="${canSetUp} ? #{home.none.setUp} : #{home.none}">There is no queue for you yet.</p>
       <div class="queue-cards">
         <article class="card queue-card" th:each="q : ${queues}">
           <header>
@@ -38,14 +38,16 @@
     </div>
   </th:block>
 
-  <th:block th:if="${isClinicAdmin}">
+  <th:block th:if="${canSetUp}">
     <h2 th:text="#{home.manage}">Manage the clinic</h2>
     <div class="manage">
       <a class="card" th:href="@{/admin/doctors}"><strong th:text="#{nav.doctors}">Doctors</strong><span th:text="#{home.manage.doctors}">Names, rooms and hours</span></a>
       <a class="card" th:href="@{/admin/queues}"><strong th:text="#{nav.queues}">Queue setup</strong><span th:text="#{home.manage.queues}">Queues, posters and TV screens</span></a>
+      <th:block th:if="${isClinicAdmin}">
       <a class="card" th:href="@{/admin/staff}"><strong th:text="#{nav.staff}">Staff</strong><span th:text="#{home.manage.staff}">Who can log in</span></a>
       <a class="card" th:href="@{/staff/analytics}"><strong th:text="#{nav.reports}">Reports</strong><span th:text="#{home.manage.reports}">Waits, no-shows and busy hours</span></a>
       <a class="card" th:href="@{/admin/settings}"><strong th:text="#{nav.settings}">Settings</strong><span th:text="#{home.manage.settings}">Rules for calling and alerts</span></a>
+      </th:block>
     </div>
   </th:block>
 

@@ -9,17 +9,19 @@
 
   <form method="post" class="card"
         th:action="${queueId == null} ? @{/admin/queues} : @{/admin/queues/{id}(id=${queueId})}">
-    <label th:if="${queueId == null}">Link name (part of the QR link; cannot be changed later)
-      <input type="text" name="slug" th:value="${form.slug()}" required maxlength="60"
-             pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="general">
-      <small th:replace="~{layout :: fieldError('slug')}"></small>
-    </label>
-    <p th:unless="${queueId == null}">Link name: <code th:text="${form.slug()}">general</code></p>
-
     <label>Name
-      <input type="text" name="name" th:value="${form.name()}" required maxlength="120">
+      <input type="text" name="name" th:value="${form.name()}" required maxlength="120" placeholder="General OPD">
       <small th:replace="~{layout :: fieldError('name')}"></small>
     </label>
+
+    <fieldset>
+      <legend>Doctors</legend>
+      <p th:if="${#lists.isEmpty(doctors)}" class="muted">No doctors yet. <a th:href="@{/admin/doctors/new}">Add one first</a>.</p>
+      <label class="check" th:each="d : ${doctors}" th:if="${d.active() or form.hasDoctor(d.id())}">
+        <input type="checkbox" name="doctorIds" th:value="${d.id()}" th:checked="${form.hasDoctor(d.id())}">
+        <span><span th:text="${d.name()}">Dr. Name</span> <span class="muted" th:unless="${d.active()}">(inactive)</span></span>
+      </label>
+    </fieldset>
 
     <label>Who serves this queue
       <select name="mode">
@@ -44,14 +46,13 @@
       <small th:replace="~{layout :: fieldError('displayCodePrefix')}"></small>
     </label>
 
-    <fieldset>
-      <legend>Doctors</legend>
-      <p th:if="${#lists.isEmpty(doctors)}" class="muted">Add doctors first.</p>
-      <label class="check" th:each="d : ${doctors}">
-        <input type="checkbox" name="doctorIds" th:value="${d.id()}" th:checked="${form.hasDoctor(d.id())}">
-        <span th:text="${d.name()}">Dr. Name</span>
-      </label>
-    </fieldset>
+    <label th:if="${queueId == null}">Link name (optional)
+      <input type="text" name="slug" th:value="${form.slug()}" maxlength="60"
+             pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="Made from the name">
+      <span class="small">The last part of the QR link, such as “general”. It cannot be changed later.</span>
+      <small th:replace="~{layout :: fieldError('slug')}"></small>
+    </label>
+    <p th:unless="${queueId == null}" class="muted">Link name: <code th:text="${form.slug()}">general</code></p>
 
     <div class="form-actions">
       <button type="submit">Save</button>

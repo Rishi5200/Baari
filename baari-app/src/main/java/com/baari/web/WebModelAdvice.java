@@ -29,6 +29,8 @@ class WebModelAdvice {
         caller.ifPresent(c -> {
             model.addAttribute("caller", c);
             model.addAttribute("isClinicAdmin", c.role() == StaffRole.CLINIC_ADMIN);
+            // may change doctors and queues; the services check it again
+            model.addAttribute("canSetUp", c.role() == StaffRole.CLINIC_ADMIN || c.role() == StaffRole.RECEPTIONIST);
         });
         model.addAttribute("section", section(request.getServletPath()));
         model.addAttribute("clinicRoles", CLINIC_ROLES);

@@ -1,13 +1,21 @@
 package com.baari.clinic.internal;
 
+import com.baari.clinic.ClinicDetails;
+import com.baari.clinic.DoctorDetails;
+import com.baari.clinic.DoctorProfile;
 import com.baari.clinic.QrMode;
 import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffRole;
+import com.baari.clinic.WorkingHours;
 import com.baari.common.Ids;
 import com.baari.common.Secrets;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -24,8 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Dev profile only: creates the demo clinic from PLAN §12 Phase 1 at startup.
  *
  * <ul>
- *   <li>Sharma Clinic, Chandigarh (Asia/Kolkata) with Dr. Rajesh Sharma and Dr. Neha Gill
- *   <li>Queue {@code dr-sharma} (SINGLE, Dr. Sharma) and {@code general} (POOL, both doctors)
+ *   <li>Sharma Clinic, Chandigarh (Asia/Kolkata) with Dr. Rajesh Sharma and Dr. Neha Gill,
+ *       their profiles and weekly hours
+ *   <li>Queues {@code dr-sharma} and {@code dr-gill} (SINGLE, one doctor each) and {@code general} (POOL, both doctors)
  *   <li>One login per role, credentials from {@code application-dev.yml}
  * </ul>
  *
@@ -85,14 +94,42 @@ class DevSeed implements ApplicationRunner {
             return;
         }
 
-        ClinicEntity clinic = clinics.save(new ClinicEntity(
-                Ids.newId(), CLINIC_SLUG, "Sharma Clinic, Chandigarh", ZoneId.of("Asia/Kolkata"), now));
+        ClinicEntity clinic =
+                new ClinicEntity(Ids.newId(), CLINIC_SLUG, "Sharma Clinic, Chandigarh", ZoneId.of("Asia/Kolkata"), now);
+        clinic.update(new ClinicDetails("Sharma Clinic, Chandigarh", "Demo address, Sector 22, Chandigarh", null));
+        clinics.save(clinic);
         UUID clinicId = clinic.getId();
 
-        DoctorEntity sharma = doctors.save(new DoctorEntity(Ids.newId(), clinicId, "Dr. Rajesh Sharma", "Room 1"));
-        DoctorEntity gill = doctors.save(new DoctorEntity(Ids.newId(), clinicId, "Dr. Neha Gill", "Room 2"));
+        DoctorEntity sharma = doctors.save(doctor(
+                clinicId,
+                "Dr. Rajesh Sharma",
+                "Room 1",
+                hours(LocalTime.of(9, 0), LocalTime.of(17, 0)),
+                new DoctorProfile(
+                        "General physician",
+                        "MBBS, MD (Medicine)",
+                        List.of("Fever", "Cough and cold", "Stomach pain", "Diabetes", "Blood pressure"),
+                        "Sees adults of every age and helps with long-term illnesses. Speaks Hindi, Punjabi and English.",
+                        400)));
+        DoctorEntity gill = doctors.save(doctor(
+                clinicId,
+                "Dr. Neha Gill",
+                "Room 2",
+                hours(LocalTime.of(10, 0), LocalTime.of(18, 0)),
+                new DoctorProfile(
+                        "Child specialist",
+                        "MBBS, DCH",
+                        List.of(
+                                "Fever in children",
+                                "Vaccination",
+                                "Growth and feeding",
+                                "Allergies",
+                                "Cough and cold"),
+                        "Looks after babies and children up to 16. Speaks Hindi, Punjabi and English.",
+                        500)));
 
         queues.save(queue(clinicId, "dr-sharma", "Dr. Sharma", QueueMode.SINGLE, "A", Set.of(sharma.getId())));
+        queues.save(queue(clinicId, "dr-gill", "Dr. Gill", QueueMode.SINGLE, "C", Set.of(gill.getId())));
         queues.save(
                 queue(clinicId, "general", "General OPD", QueueMode.POOL, "B", Set.of(sharma.getId(), gill.getId())));
 
@@ -100,7 +137,22 @@ class DevSeed implements ApplicationRunner {
         staff.save(user(clinicId, props.doctor(), StaffRole.DOCTOR, sharma.getId(), now));
         staff.save(user(clinicId, props.receptionist(), StaffRole.RECEPTIONIST, null, now));
 
-        log.info("Dev seed: created {} with 2 doctors, 2 queues and one login per role", CLINIC_SLUG);
+        log.info("Dev seed: created {} with 2 doctors, 3 queues and one login per role", CLINIC_SLUG);
+    }
+
+    private static DoctorEntity doctor(
+            UUID clinicId, String name, String room, WorkingHours hours, DoctorProfile profile) {
+        DoctorEntity doctor = new DoctorEntity(Ids.newId(), clinicId, name, room);
+        doctor.update(new DoctorDetails(name, room, hours, profile, null));
+        return doctor;
+    }
+
+    /** One session a day, Monday to Saturday. */
+    private static WorkingHours hours(LocalTime from, LocalTime to) {
+        return new WorkingHours(Arrays.stream(DayOfWeek.values())
+                .filter(day -> day != DayOfWeek.SUNDAY)
+                .map(day -> new WorkingHours.Session(day, from, to))
+                .toList());
     }
 
     private ServiceQueueEntity queue(

@@ -17,6 +17,7 @@ import com.baari.clinic.QueueMode;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.clinic.StaffRole;
 import com.baari.common.ForbiddenException;
+import com.baari.common.InvalidRequestException;
 import com.baari.common.MutableClock;
 import com.baari.common.NotFoundException;
 import java.sql.Timestamp;
@@ -116,6 +117,18 @@ class QueueDayServiceIT extends AbstractIntegrationTest {
                         new QueueDetails("General", QueueMode.POOL, QrMode.STATIC, "A", Set.of(doctor.id())))
                 .queue()
                 .id();
+    }
+
+    @Test
+    void aQueueThatIsSwitchedOffCannotBeOpenedButADayAlreadyOpenCanBeFinished() {
+        queueAdmin.setActive(receptionist, queueId, false);
+        assertThatThrownBy(() -> service.open(receptionist, queueId)).isInstanceOf(InvalidRequestException.class);
+
+        queueAdmin.setActive(receptionist, queueId, true);
+        service.open(receptionist, queueId);
+        queueAdmin.setActive(receptionist, queueId, false);
+
+        assertThat(service.close(receptionist, queueId).status()).isEqualTo(QueueDayStatus.CLOSED);
     }
 
     // --- helpers reading the rows the service wrote ---

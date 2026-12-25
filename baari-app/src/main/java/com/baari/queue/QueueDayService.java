@@ -4,6 +4,7 @@ import com.baari.clinic.QueueDirectory;
 import com.baari.clinic.QueueInfo;
 import com.baari.clinic.StaffPrincipal;
 import com.baari.common.Ids;
+import com.baari.common.InvalidRequestException;
 import com.baari.queue.QueueDayEvents.QueueDayClosed;
 import com.baari.queue.QueueDayEvents.QueueDayOpened;
 import com.baari.queue.QueueDayEvents.QueueDayPaused;
@@ -77,11 +78,14 @@ public class QueueDayService {
     /**
      * Opens today's day. Idempotent for the same date, even when two staff open it at once (see
      * {@link QueueDaySql#insertIfAbsent}). Throws {@link QueueClosedException} if today's day was
-     * already closed: a closed day stays closed.
+     * already closed: a closed day stays closed. A queue that is switched off can't be opened.
      */
     @Transactional
     public QueueDayView open(StaffPrincipal caller, UUID queueId) {
         QueueInfo info = access.requireStaff(caller, queueId);
+        if (!info.queue().active()) {
+            throw new InvalidRequestException("This queue is switched off. Turn it on under Queue setup first.");
+        }
         Instant now = clock.instant();
         LocalDate date = today(info);
         boolean created =

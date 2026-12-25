@@ -144,13 +144,13 @@ button.link { min-height: 0; padding: 0; border: 0; background: none; color: var
 
 label { display: block; margin-bottom: 1.1rem; font-weight: 600; }
 label > .small, label small { font-weight: 400; color: var(--muted); }
-input, select {
+input, select, textarea {
   display: block; width: 100%; min-height: 2.85rem; margin-top: .35rem; padding: .5rem .75rem;
   font: inherit; font-weight: 400; color: var(--ink); background: #fff;
   border: 1px solid #c5d0cb; border-radius: var(--radius-small);
 }
-input:focus, select:focus { border-color: var(--brand); outline: 3px solid #cfe8dd; outline-offset: 0; }
-input::placeholder { color: #7d8a84; }
+input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: 3px solid #cfe8dd; outline-offset: 0; }
+input::placeholder, textarea::placeholder { color: #7d8a84; }
 label.check { display: flex; gap: .65rem; align-items: flex-start; font-weight: 400; }
 label.check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--brand); }
 label small.field-error, .field-error { display: block; margin-top: .3rem; color: var(--bad); font-weight: 600; }
@@ -173,9 +173,18 @@ td.actions > * { margin-left: 1rem; }
 code { font-size: .95em; }
 code.secret { font-size: 1.1rem; word-break: break-all; }
 
-fieldset.hours { overflow-x: auto; }
-fieldset.hours th, fieldset.hours td { padding: .2rem .15rem; font-size: .9rem; background: none; border: 0; }
-fieldset.hours input { width: 6.6rem; min-height: 2.4rem; margin: 0; padding: .25rem .4rem; font-size: .9rem; }
+.hours th, .hours td { padding: .2rem .15rem; font-size: .9rem; background: none; border: 0; }
+.hours input { width: 6.6rem; min-height: 2.4rem; margin: 0; padding: .25rem .4rem; font-size: .9rem; }
+
+.hours p { margin: 1rem 0 0; }
+.hours p.small { margin: 0 0 1rem; }
+.sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.sections h2, form.card h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+.sections h2 + .small { margin-top: -.6rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.1rem 1.25rem; }
+.pair label { margin-bottom: 0; }
+label.short { max-width: 12rem; }
+.sections section > label:last-child { margin-bottom: 0; }
 
 /* honeypot field on the join form: off screen for people, still filled in by naive bots */
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
@@ -269,6 +278,42 @@ body.patient main { max-width: 29rem; padding-top: 1rem; }
 .wait-now #typical-wait { display: block; font-size: 1.7rem; font-weight: 700; line-height: 1.3; color: var(--brand-dark); }
 .wait-now p + p { margin-top: .5rem; }
 
+/* the clinic's public page: one card per doctor, the details folded away */
+body.patient main.clinic { max-width: 58rem; }
+.lead-line { margin: 0 auto 1.5rem; max-width: 32rem; text-align: center; }
+.doctor-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 27rem)); justify-content: center; gap: 1.25rem; }
+.doctor { display: flex; flex-direction: column; gap: 1rem; }
+.doctor > * { margin: 0; }
+.doctor header, .who-row { display: flex; gap: .9rem; align-items: center; }
+.doctor h2 { margin: 0; font-size: 1.25rem; }
+.doctor h3 { margin: 0 0 .5rem; font-size: .9rem; color: var(--muted); font-weight: 600; }
+.doctor .avatar { flex: none; width: 3rem; height: 3rem; font-size: 1.3rem; background: var(--tint); color: var(--brand-dark); }
+.speciality { display: block; margin: 0; color: var(--brand); font-weight: 600; }
+.when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin: 0; }
+.when .dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: #2c9b73; }
+.when.later .dot { background: #9aa8a1; }
+.when.away { color: var(--warn); }
+.when.away .dot { background: currentcolor; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.chips li { padding: .25rem .75rem; border-radius: 99px; background: var(--page); font-size: .925rem; }
+.doctor details summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.doctor details p { margin: .75rem 0 0; }
+.pairs { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: .75rem 0 0; }
+.pairs dt { color: var(--muted); }
+.pairs dd { margin: 0; }
+.pairs .line { display: block; }
+.ways-in { list-style: none; margin: auto 0 0; padding: 0; }
+.ways-in li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.ways-in li:last-child { padding-bottom: 0; }
+.ways-in div > * { display: block; }
+.ways-in .button { flex: none; }
+.ways-in .scan { max-width: 9rem; text-align: right; }
+
+.who-sees { margin-bottom: 1.25rem; display: grid; gap: 1rem; }
+.who-row { align-items: flex-start; }
+.who-row .avatar { flex: none; background: var(--tint); color: var(--brand-dark); }
+.who-row p { margin: .15rem 0 0; }
+
 /* the token looks like the paper slip it replaces: a tear line between number and details */
 .ticket { padding: 0; margin: 1rem 0; text-align: center; }
 .ticket-top { padding: 1.5rem 1.25rem 1.25rem; }
@@ -354,6 +399,17 @@ body.poster .join-url { font-size: 1.2rem; font-weight: 600; word-break: break-a
 .no-print { display: flex; justify-content: center; align-items: center; gap: 1.25rem; }
 @media print { .no-print, .topbar { display: none !important; } body { background: #fff; } }
 
+/* ---------- paper slip for a patient added at the desk, sized for a receipt printer ---------- */
+
+body.slip { background: #fff; }
+body.slip main { max-width: 72mm; padding: 4mm 0; text-align: center; }
+body.slip h1 { margin: 0; font-size: 1.15rem; }
+body.slip p { margin: 0 0 .5rem; }
+body.slip .code { font-size: 3.4rem; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.slip-qr svg { display: block; width: 42mm; height: auto; margin: 0 auto .5rem; }
+.given { margin: 1rem 0 0; }
+.given a { white-space: nowrap; font-weight: 600; }
+
 /* ---------- reports: number tiles, busiest-hours heatmap (one hue, light to dark), daily table ---------- */
 
 form.range { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; margin-bottom: 1.25rem; }
@@ -375,3 +431,22 @@ table.heat td { border: 0; border-radius: 3px; padding: .4rem; min-width: 2.6rem
 .heat-5 { background: #07503a; color: #fff; }
 .nowrap, .table-card td:first-child { white-space: nowrap; }
 .table-card + p { margin-top: 1rem; }
+
+/* on a phone each doctor or queue is a block of its own, so that no button hides off the side */
+@media (max-width: 40rem) {
+  .stack thead { display: none; }
+  .stack tr, .stack td { display: block; }
+  .stack tr { padding: .9rem 1.1rem; }
+  .stack tr + tr { border-top: 1px solid var(--line); }
+  .stack td, .stack td:first-child, .stack td:last-child { padding: .1rem 0; border: 0; text-align: left; white-space: normal; }
+  .stack td:empty { display: none; }
+  .stack td.actions { padding-top: .6rem; }
+  .stack td.actions > :first-child { margin-left: 0; }
+
+  /* weekly hours: the day, then its two sessions below each other */
+  .hours thead { display: none; }
+  .hours tr { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: 1rem; }
+  .hours table, .hours tbody { display: block; }
+  .hours tbody th { grid-column: 1 / -1; }
+  .hours input { width: 100%; }
+}

@@ -76,6 +76,22 @@ public class QueueDirectory {
                         .map(queue -> publicQueue(clinic, queue)));
     }
 
+    /** A clinic's active doctors and the queues in use, for its public page. */
+    @Transactional(readOnly = true)
+    public Optional<PublicClinic> findClinic(String clinicSlug) {
+        return clinics.findBySlug(clinicSlug)
+                .map(clinic -> new PublicClinic(
+                        clinic.toView(),
+                        doctors.findAllByClinicIdOrderByName(clinic.getId()).stream()
+                                .map(DoctorEntity::toView)
+                                .filter(DoctorView::active)
+                                .toList(),
+                        queues.findAllByClinicIdOrderBySlug(clinic.getId()).stream()
+                                .map(ServiceQueueEntity::toView)
+                                .filter(ServiceQueueView::active)
+                                .toList()));
+    }
+
     /** Same as {@link #findBySlugs} but from the queue id (the staff poster page knows only that). */
     @Transactional(readOnly = true)
     public Optional<PublicQueue> findPublic(UUID queueId) {

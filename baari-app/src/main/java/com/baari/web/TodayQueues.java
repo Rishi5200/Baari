@@ -41,9 +41,13 @@ class TodayQueues {
         return queues.list(caller).stream()
                 .filter(q -> caller.role() != StaffRole.DOCTOR
                         || (caller.doctorId() != null && q.doctorIds().contains(caller.doctorId())))
-                .map(q -> {
+                .flatMap(q -> {
                     Board board = queries.board(caller, q.id());
-                    return new Card(
+                    boolean running = board.day() != null && board.day().status() != QueueDayStatus.CLOSED;
+                    if (!q.active() && !running) {
+                        return Stream.empty(); // switched off, and nobody left to serve
+                    }
+                    return Stream.of(new Card(
                             q.id(),
                             q.name(),
                             clinicDoctors.stream()
@@ -54,7 +58,7 @@ class TodayQueues {
                             Stream.concat(board.called().stream(), board.inConsultation().stream())
                                     .map(StaffTokenView::displayCode)
                                     .toList(),
-                            board.waiting().size());
+                            board.waiting().size()));
                 })
                 .toList();
     }

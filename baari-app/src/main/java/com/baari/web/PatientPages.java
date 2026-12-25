@@ -1,7 +1,10 @@
 package com.baari.web;
 
+import com.baari.clinic.PublicQueue;
+import com.baari.clinic.QueueDirectory;
 import com.baari.common.DomainException;
 import com.baari.common.Ids;
+import com.baari.common.NotFoundException;
 import com.baari.common.QrCode;
 import com.baari.eta.EtaService;
 import com.baari.eta.JoinQueueView;
@@ -15,6 +18,7 @@ import com.baari.queue.QueueQueryService;
 import com.baari.queue.TokenActionService;
 import com.baari.queue.TokenService;
 import com.baari.queue.VisitType;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.util.Locale;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * The patient's two pages (PLAN §2.2): the join page behind the QR code and the token page behind
@@ -46,6 +51,8 @@ class PatientPages {
     private final TokenActionService actions;
 
     private final EtaService eta;
+    private final QueueDirectory directory;
+    private final DoctorCards doctorCards;
     private final ProblemText problemText;
 
     /** A person needs at least this long to fill in the join form (PLAN §9.3). */
@@ -58,8 +65,12 @@ class PatientPages {
             TokenService tokens,
             TokenActionService actions,
             EtaService eta,
+            QueueDirectory directory,
+            DoctorCards doctorCards,
             ProblemText problemText,
             Clock clock) {
+        this.directory = directory;
+        this.doctorCards = doctorCards;
         this.problemText = problemText;
         this.clock = clock;
         this.eta = eta;
@@ -74,10 +85,11 @@ class PatientPages {
             @PathVariable String queueSlug,
             @RequestParam(name = "t", required = false) Long qrWindow,
             @RequestParam(name = "sig", required = false) String qrSignature,
+            Locale locale,
             Model model) {
         model.addAttribute("qrWindow", qrWindow);
         model.addAttribute("qrSignature", qrSignature);
-        return renderJoin(clinicSlug, queueSlug, "", "", VisitType.NEW, Ids.newId(), model);
+        return renderJoin(clinicSlug, queueSlug, "", "", VisitType.NEW, Ids.newId(), locale, model);
     }
 
     @PostMapping("/j/{clinicSlug}/{queueSlug}")
@@ -101,11 +113,11 @@ class PatientPages {
         if (!website.isEmpty() || startedAt == null || clock.millis() - startedAt < MIN_FILL_MILLIS) {
             // looks like a bot; a person who was just very quick only has to send the form again
             model.addAttribute("formErrorKey", "join.error.bot");
-            return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, model);
+            return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, locale, model);
         }
         if (consent == null) {
             model.addAttribute("formErrorKey", "join.error.consent");
-            return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, model);
+            return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, locale, model);
         }
         try {
             IssuedToken issued = tokens.join(
@@ -126,7 +138,7 @@ class PatientPages {
         } catch (ConstraintViolationException e) {
             model.addAttribute("formErrorKey", "join.error.invalid");
         }
-        return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, model);
+        return renderJoin(clinicSlug, queueSlug, name, phone, visitType, idempotencyKey, locale, model);
     }
 
     private String renderJoin(
@@ -136,7 +148,12 @@ class PatientPages {
             String phone,
             VisitType visitType,
             UUID idempotencyKey,
+            Locale locale,
             Model model) {
+        PublicQueue details =
+                directory.findBySlugs(clinicSlug, queueSlug).orElseThrow(() -> new NotFoundException("Queue"));
+        model.addAttribute(
+                "doctors", doctorCards.of(details.doctors(), details.info().timezone(), locale));
         JoinQueueView view = eta.joinQueueView(clinicSlug, queueSlug);
         PublicQueueView queue = view.queue();
         model.addAttribute("queue", queue);
@@ -170,6 +187,25 @@ class PatientPages {
                             .toSvg());
         }
         return "patient/token";
+    }
+
+    /** The token as a paper slip, for a patient added at the desk: number, and a QR code to follow it. */
+    @GetMapping("/t/{publicCode}/slip")
+    String slip(@PathVariable String publicCode, HttpServletResponse response, Model model) {
+        model.addAttribute("token", queries.publicToken(publicCode));
+        model.addAttribute(
+                "clinicName",
+                directory
+                        .findPublic(queries.locate(publicCode).queueId())
+                        .orElseThrow(() -> new NotFoundException("Token"))
+                        .clinicName());
+        String url = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/t/{code}")
+                .buildAndExpand(publicCode)
+                .toUriString();
+        model.addAttribute("qrSvg", QrCode.encode(url).toSvg());
+        response.setHeader("Referrer-Policy", "no-referrer"); // the address holds the secret code
+        return "patient/slip";
     }
 
     @PostMapping("/t/{publicCode}/cancel")

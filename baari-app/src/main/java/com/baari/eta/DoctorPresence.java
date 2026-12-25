@@ -1,5 +1,6 @@
 package com.baari.eta;
 
+import com.baari.clinic.DoctorView;
 import com.baari.clinic.WorkingHours;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +40,14 @@ public record DoctorPresence(Status status, Instant from) {
         return new DoctorPresence(Status.COMING, from);
     }
 
+    /** Like {@link #of(WorkingHours, Instant, Instant, ZoneId)}, but on a day off only being seen at work counts. */
+    public static DoctorPresence of(DoctorView doctor, Instant lastActive, Instant now, ZoneId zone) {
+        if (doctor.isOffOn(now.atZone(zone).toLocalDate())) {
+            return stillWorking(lastActive, now) ? HERE : AWAY;
+        }
+        return of(doctor.hours(), lastActive, now, zone);
+    }
+
     /**
      * @param lastActive the doctor's latest call or consultation start today; null if none
      * @param zone the clinic's time zone, which the hours are in
@@ -47,7 +56,7 @@ public record DoctorPresence(Status status, Instant from) {
         if (hours.isEmpty()) {
             return HERE;
         }
-        if (lastActive != null && Duration.between(lastActive, now).compareTo(STILL_WORKING) <= 0) {
+        if (stillWorking(lastActive, now)) {
             return HERE;
         }
         var local = now.atZone(zone);
@@ -61,5 +70,9 @@ public record DoctorPresence(Status status, Instant from) {
             }
         }
         return AWAY;
+    }
+
+    private static boolean stillWorking(Instant lastActive, Instant now) {
+        return lastActive != null && Duration.between(lastActive, now).compareTo(STILL_WORKING) <= 0;
     }
 }

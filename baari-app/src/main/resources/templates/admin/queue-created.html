@@ -1,20 +1,23 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout :: head('Queue created')}"></head>
+<head th:replace="~{layout :: head(${isNew} ? 'Queue created' : 'New TV link')}"></head>
 <body>
 <header th:replace="~{layout :: topbar}"></header>
 <main class="narrow">
-  <h1>Queue created</h1>
-  <p>Queue <code th:text="${created.queue().slug()}">general</code> is ready.</p>
+  <h1 th:text="${isNew} ? 'Queue created' : 'New TV link'">Queue created</h1>
+  <p th:if="${isNew}"><strong th:text="${created.queue().name()}">General OPD</strong> is ready. Start it from <a th:href="@{/}">Today</a>.</p>
+  <p th:unless="${isNew}">The old link for <strong th:text="${created.queue().name()}">General OPD</strong> has stopped working.</p>
 
   <div class="card">
-    <p><strong>TV display key</strong> (shown only once, copy it now):</p>
-    <p><code class="secret" th:text="${created.displayKey()}">key</code></p>
-    <p class="muted">The waiting-room TV uses this key to show the queue. Only a hash is stored,
-      so it can't be shown again.</p>
+    <h2>For the waiting-room TV</h2>
+    <p>Open this link on the TV. Copy it now: it is shown only once.</p>
+    <p><code class="secret" th:text="${tvUrl}">https://example.com/display/…</code></p>
+    <p class="muted small">It works like a password (the TV display key), so keep it inside the clinic. If you lose it,
+      make a new one under Queue setup.</p>
   </div>
 
-  <p class="form-actions"><a class="button" th:href="@{/admin/queues}">Back to queues</a></p>
+  <p class="form-actions"><a class="button" th:href="@{/admin/queues/{id}/poster(id=${created.queue().id()})}" target="_blank" th:if="${isNew}">Print the QR poster</a>
+    <a th:href="@{/admin/queues}">Back to queues</a></p>
 </main>
 </body>
 </html>

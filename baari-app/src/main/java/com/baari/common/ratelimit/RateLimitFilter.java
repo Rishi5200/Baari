@@ -83,7 +83,10 @@ class RateLimitFilter extends OncePerRequestFilter {
                 new Rule(
                         "token",
                         HttpMethod.GET,
-                        List.of(parser.parse("/t/{code}"), parser.parse("/api/public/tokens/{code}/**")),
+                        List.of(
+                                parser.parse("/t/{code}"),
+                                parser.parse("/t/{code}/slip"),
+                                parser.parse("/api/public/tokens/{code}/**")),
                         props.tokenPagePerMinute()),
                 new Rule("login", HttpMethod.POST, List.of(parser.parse("/login")), props.loginPerMinute()));
         this.redis = redis;

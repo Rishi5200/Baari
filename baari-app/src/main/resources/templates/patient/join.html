@@ -11,9 +11,21 @@
   <div class="patient-head">
     <h1 th:text="${queue.clinicName()}">Clinic</h1>
     <h2 th:text="${queue.queueName()}">Queue</h2>
-    <p class="muted" th:unless="${#lists.isEmpty(queue.doctors())}">
-      <span th:each="d, it : ${queue.doctors()}" th:text="${d} + (${it.last} ? '' : ', ')">Dr. Name</span>
-    </p>
+  </div>
+
+  <div class="card who-sees" th:unless="${#lists.isEmpty(doctors)}">
+    <div class="who-row" th:each="d : ${doctors}">
+      <span class="avatar" aria-hidden="true" th:text="${d.initial()}">S</span>
+      <div>
+        <strong th:text="${d.name()}">Dr. Name</strong>
+        <span class="speciality" th:if="${d.speciality() != null}" th:text="${d.speciality()}">General physician</span>
+        <th:block th:replace="~{patient/parts :: when(${d})}"></th:block>
+        <!--/* with several doctors the list of problems would push the form off the screen */-->
+        <p class="muted small" th:if="${#lists.size(doctors) == 1 and !#lists.isEmpty(d.treats())}"
+           th:text="${#strings.listJoin(d.treats(), ' · ')}">Fever · Cough</p>
+      </div>
+    </div>
+    <a class="small" th:href="@{/c/{c}(c=${clinicSlug})}" th:text="#{join.allDoctors}">All doctors, what they treat and timings</a>
   </div>
 
   <p class="alert" th:if="${queue.status() == null}" th:text="#{join.notOpen}">Not open.</p>
@@ -22,7 +34,7 @@
 
   <div class="wait-now" th:if="${canJoin or typicalWait != null or doctorStartsAt != null}">
     <p th:if="${typicalWait != null}"><span th:text="#{join.wait}">If you join now, expect to wait</span>
-      <span id="typical-wait" th:text="(${typicalWait == null} ? '' : (${typicalWait.kind().name() == 'FEW_MINUTES'} ? #{wait.few} : (${typicalWait.kind().name() == 'RANGE'} ? #{wait.range(${typicalWait.fromMinutes()},${typicalWait.toMinutes()})} : #{wait.over})))">20–30 minutes</span></p>
+      <span id="typical-wait"><th:block th:replace="~{patient/parts :: wait(${typicalWait})}">20–30 minutes</th:block></span></p>
     <p th:if="${canJoin}"><span th:text="#{join.waiting}">Waiting now</span>: <strong th:text="${queue.waiting()}">3</strong></p>
     <p th:if="${doctorStartsAt != null}"><strong id="doctor-start" th:text="#{doctor.startsAt(${doctorStartsAt})}">The doctor starts at 9:30 am</strong><br th:if="${canJoin}">
       <span th:if="${canJoin}" th:text="#{join.early}">You can join now; the wait is counted from then.</span></p>

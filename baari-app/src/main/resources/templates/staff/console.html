@@ -77,6 +77,8 @@
           <option value="EMERGENCY" th:text="#{console.priority.EMERGENCY}">Emergency</option>
         </select></label>
       <button type="submit" th:text="#{console.walkIn.add}">Give a token</button>
+      <p class="alert given" id="given" role="status" hidden><span></span>
+        <a target="_blank" rel="noopener" th:text="#{console.walkIn.slip}">Print a slip</a></p>
     </form>
 
       <section class="card" id="noshow" hidden>
@@ -136,6 +138,7 @@
     expected: /*[[#{console.expected('{0}', '{1}')}]]*/ 'Expected {0} (in about {1} min)',
     expectedSoon: /*[[#{console.expected.soon}]]*/ 'any moment now',
     closeConfirm: /*[[#{console.day.close.confirm}]]*/ 'Close the queue for today?',
+    given: /*[[#{console.walkIn.given('{0}', '{1}')}]]*/ '{0} for {1}',
     error: /*[[#{console.error}]]*/ 'Something went wrong.'
   };
 </script>

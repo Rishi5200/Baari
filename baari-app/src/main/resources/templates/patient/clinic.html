@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{layout :: head(${clinic.name()})}"></head>
+<body class="patient">
+<main class="clinic">
+  <p class="langs">
+    <a th:href="@{/c/{c}(c=${clinic.slug()},lang='en')}" th:classappend="${#locale.language == 'en'} ? 'on'" th:text="#{lang.en}">English</a>
+    <a th:href="@{/c/{c}(c=${clinic.slug()},lang='hi')}" th:classappend="${#locale.language == 'hi'} ? 'on'" th:text="#{lang.hi}">Hindi</a>
+  </p>
+
+  <div class="patient-head">
+    <h1 th:text="${clinic.name()}">Clinic</h1>
+    <p class="muted" th:if="${clinic.address() != null}" th:text="${clinic.address()}">SCO 12, Sector 22</p>
+    <p th:if="${clinic.phone() != null}"><a th:href="|tel:${#strings.replace(clinic.phone(), ' ', '')}|" th:text="${clinic.phone()}">0172 000 0000</a></p>
+  </div>
+
+  <p class="lead-line" th:text="#{clinic.lead}">Find the doctor for your problem and take a token from here.</p>
+  <p class="card empty" th:if="${#lists.isEmpty(doctors)}" th:text="#{clinic.none}">No doctors yet.</p>
+
+  <div class="doctor-cards">
+    <article class="card doctor" th:each="d : ${doctors}">
+      <header>
+        <span class="avatar" aria-hidden="true" th:text="${d.initial()}">S</span>
+        <div>
+          <h2 th:text="${d.name()}">Dr. Name</h2>
+          <p class="speciality" th:if="${d.speciality() != null}" th:text="${d.speciality()}">General physician</p>
+        </div>
+      </header>
+
+      <th:block th:replace="~{patient/parts :: when(${d})}"></th:block>
+
+      <div th:unless="${#lists.isEmpty(d.treats())}">
+        <h3 th:text="#{doctor.treats}">See this doctor for</h3>
+        <ul class="chips"><li th:each="t : ${d.treats()}" th:text="${t}">Fever</li></ul>
+      </div>
+
+      <!--/* the rest is there for whoever wants it, without filling the screen */-->
+      <details th:if="${d.about() != null or d.qualifications() != null or d.feeRupees() != null or !#lists.isEmpty(d.week())}">
+        <summary th:text="#{doctor.more}">About, fee and weekly timings</summary>
+        <p th:if="${d.about() != null}" th:text="${d.about()}">About the doctor.</p>
+        <dl class="pairs">
+          <th:block th:if="${d.qualifications() != null}"><dt th:text="#{doctor.qualifications}">Qualifications</dt><dd th:text="${d.qualifications()}">MBBS</dd></th:block>
+          <th:block th:if="${d.feeRupees() != null}"><dt th:text="#{doctor.fee}">Fee</dt><dd th:text="${'₹' + d.feeRupees()}">₹500</dd></th:block>
+          <th:block th:unless="${#lists.isEmpty(d.week())}"><dt th:text="#{doctor.week}">Timings</dt>
+            <dd><span class="line" th:each="line : ${d.week()}" th:text="${line}">Mon–Sat 9:30 am – 1:30 pm</span></dd></th:block>
+        </dl>
+      </details>
+
+      <ul class="ways-in" th:unless="${#lists.isEmpty(d.queues())}">
+        <li th:each="q : ${d.queues()}">
+          <div>
+            <strong th:text="${q.name()}">General OPD</strong>
+            <span class="muted small" th:if="${q.shared()}" th:text="#{clinic.queue.shared}">whichever doctor is free first</span>
+            <span class="muted small" th:if="${q.status() == null}" th:text="#{clinic.queue.notOpen}">Not open yet today</span>
+            <span class="muted small" th:if="${q.status() != null and q.status().name() == 'PAUSED'}" th:text="#{clinic.queue.paused}">New tokens are paused</span>
+            <span class="muted small" th:if="${q.status() != null and q.status().name() == 'CLOSED'}" th:text="#{clinic.queue.closed}">Closed for today</span>
+            <span class="small" th:if="${q.status() != null and q.status().name() == 'OPEN'}"><th:block th:text="#{clinic.queue.wait}">Wait:</th:block>
+              <th:block th:if="${q.typicalWait() != null}"><th:block th:replace="~{patient/parts :: wait(${q.typicalWait()})}">20–30 minutes</th:block></th:block><th:block
+              th:if="${q.typicalWait() == null}" th:text="#{clinic.queue.waiting(${q.waiting()})}">3 people waiting</th:block></span>
+          </div>
+          <th:block th:if="${q.status() != null and q.status().name() == 'OPEN'}">
+            <a class="button" th:unless="${q.scanOnly()}" th:href="@{/j/{c}/{q}(c=${clinic.slug()},q=${q.slug()})}" th:text="#{clinic.queue.join}">Get a token</a>
+            <span class="muted small scan" th:if="${q.scanOnly()}" th:text="#{clinic.queue.scan}">Scan the code on the clinic's screen</span>
+          </th:block>
+        </li>
+      </ul>
+    </article>
+  </div>
+</main>
+</body>
+</html>

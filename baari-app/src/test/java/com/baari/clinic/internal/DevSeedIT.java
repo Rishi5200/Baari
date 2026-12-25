@@ -62,9 +62,18 @@ class DevSeedIT extends AbstractIntegrationTest {
                 .toList();
         assertThat(seededQueues)
                 .extracting(ServiceQueueView::slug, ServiceQueueView::mode)
-                .containsExactly(tuple("dr-sharma", QueueMode.SINGLE), tuple("general", QueueMode.POOL));
-        assertThat(seededQueues.get(0).doctorIds()).containsExactly(sharma);
-        assertThat(seededQueues.get(1).doctorIds()).hasSize(2);
+                .containsExactly(
+                        tuple("dr-gill", QueueMode.SINGLE),
+                        tuple("dr-sharma", QueueMode.SINGLE),
+                        tuple("general", QueueMode.POOL));
+        assertThat(seededQueues.get(0).doctorIds())
+                .containsExactly(seededDoctors.get(0).id());
+        assertThat(seededQueues.get(1).doctorIds()).containsExactly(sharma);
+        assertThat(seededQueues.get(2).doctorIds()).hasSize(2);
+        assertThat(seededDoctors).allSatisfy(d -> {
+            assertThat(d.hours().isEmpty()).isFalse();
+            assertThat(d.profile().treats()).isNotEmpty();
+        });
         assertThat(queues.findAllByClinicIdOrderBySlug(clinic.id()))
                 .allSatisfy(q -> assertThat(q.getDisplayKeyHash()).isEqualTo(Secrets.sha256Hex(props.displayKey())));
     }

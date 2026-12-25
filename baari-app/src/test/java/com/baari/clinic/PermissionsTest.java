@@ -35,6 +35,20 @@ class PermissionsTest {
         assertThatThrownBy(() -> Permissions.requireClinicAdmin(as(role))).isInstanceOf(ForbiddenException.class);
     }
 
+    @Test
+    void theFrontDeskCheckLetsReceptionAndTheClinicAdminPass() {
+        assertThat(Permissions.requireFrontDesk(as(StaffRole.CLINIC_ADMIN))).isEqualTo(CLINIC);
+        assertThat(Permissions.requireFrontDesk(as(StaffRole.RECEPTIONIST))).isEqualTo(CLINIC);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = StaffRole.class,
+            names = {"DOCTOR", "PLATFORM_ADMIN"})
+    void theFrontDeskCheckStopsEveryoneElse(StaffRole role) {
+        assertThatThrownBy(() -> Permissions.requireFrontDesk(as(role))).isInstanceOf(ForbiddenException.class);
+    }
+
     @ParameterizedTest
     @EnumSource(value = StaffRole.class, names = "PLATFORM_ADMIN", mode = EnumSource.Mode.EXCLUDE)
     void everyClinicRolePassesMemberCheck(StaffRole role) {
@@ -52,6 +66,7 @@ class PermissionsTest {
         var broken = new StaffPrincipal(UUID.randomUUID(), "u", StaffRole.CLINIC_ADMIN, null, null);
 
         assertThatThrownBy(() -> Permissions.requireClinicAdmin(broken)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> Permissions.requireFrontDesk(broken)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> Permissions.requireClinicMember(broken)).isInstanceOf(ForbiddenException.class);
     }
 }
