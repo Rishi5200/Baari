@@ -26,7 +26,7 @@ public abstract class AbstractIntegrationTest {
             new PostgreSQLContainer("postgres:17").withCommand("postgres", "-c", "max_connections=300");
 
     @ServiceConnection(name = "redis")
-    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7").withExposedPorts(6379);
+    protected static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7").withExposedPorts(6379);
 
     @ServiceConnection
     protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.3.2");

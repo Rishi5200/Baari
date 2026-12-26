@@ -31,6 +31,10 @@ spring:
     redis:
       host: ${BAARI_REDIS_HOST:localhost}
       port: 6379
+      # An answer normally takes about a millisecond. The defaults (10 s, 60 s) would make every
+      # visitor wait that long when Redis is away (ADR 0031).
+      connect-timeout: 1s
+      timeout: 1s
   kafka:
     bootstrap-servers: ${BAARI_KAFKA_BOOTSTRAP:localhost:9092}
     consumer:

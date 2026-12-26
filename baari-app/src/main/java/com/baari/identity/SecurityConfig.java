@@ -45,12 +45,9 @@ class SecurityConfig {
                         // health for container probes, Prometheus for the scraper inside the network.
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus")
                         .permitAll()
-                        // patients have no login; the public code in their link is the key
-                        .requestMatchers("/api/public/**")
-                        .permitAll()
-                        // the clinic's public page, patient pages (join, token) and the TV: the queue id, public code
-                        // or display key in the link is the credential; the services check it
-                        .requestMatchers("/c/**", "/j/**", "/t/**", "/display/**", "/api/display/**")
+                        // patients and the TV have no login; the queue id, public code or display key in the
+                        // link is the credential, and the services check it
+                        .requestMatchers(NoLoginPagesFilter.PATHS)
                         .permitAll()
                         // queue work is for clinic staff; the platform admin runs no queues
                         .requestMatchers("/api/staff/**")

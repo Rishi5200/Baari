@@ -48,6 +48,9 @@ class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
+    /** How long a visitor may wait for the limiter before being let through (ADR 0031). */
+    private static final Duration REDIS_TIMEOUT = Duration.ofSeconds(1);
+
     /** A limited group of requests: so many per minute per client address. */
     record Rule(String name, HttpMethod method, List<PathPattern> paths, int perMinute) {
         boolean matches(HttpServletRequest request) {
@@ -152,6 +155,8 @@ class RateLimitFilter extends OncePerRequestFilter {
                     buckets = Bucket4jLettuce.casBasedBuilder(client)
                             .expirationAfterWrite(ExpirationAfterWriteStrategy.basedOnTimeForRefillingBucketUpToMax(
                                     Duration.ofMinutes(1)))
+                            // Bucket4j talks to Redis itself and would wait without any limit
+                            .requestTimeout(REDIS_TIMEOUT)
                             .build();
                 }
                 b = buckets;

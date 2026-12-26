@@ -12,7 +12,8 @@ this phase: the last-admin guard and locking down `/actuator/prometheus`.
    429 with `Retry-After` (an RFC 9457 body under `/api`). The filter runs before Spring Security so
    the login POST is counted before the password is checked, and after the forwarded-header filter so
    behind Caddy the address is the client's. If Redis is unreachable the request is let through:
-   the limiter must not take the queue down. Tests switch the filter off (all test requests share one
+   the limiter must not take the queue down
+   (it did not work until ADR 0031 gave it a time limit). Tests switch the filter off (all test requests share one
    address); `RateLimitIT` switches it on with small limits.
    The first limits were 10 joins and 60 page views a minute. They were raised on 2026-12-24, because
    an address is not a person: a whole waiting room shares the clinic's Wi-Fi, and mobile networks put
