@@ -34,7 +34,7 @@
     <bucket4j.version>8.23.0</bucket4j.version>
     <zxing.version>3.6.0</zxing.version>
     <!-- Security fixes for libraries that others bring along (ADR 0029). Remove once they catch up. -->
-    <snappy.version>1.1.10.9</snappy.version>
+    <snappy.version>1.1.10.12</snappy.version>
     <lz4.version>1.11.4</lz4.version>
     <commons-beanutils.version>1.11.0</commons-beanutils.version>
   </properties>
